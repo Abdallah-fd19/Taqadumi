@@ -1,0 +1,343 @@
+from django.shortcuts import render
+from .models import Exercise, WorkoutSession, WorkoutSessionExercise, Set, WorkoutTemplate, WorkoutTemplateExercise
+from .serializers import ExerciseSerializer, WorkoutSessionSerializer, WorkoutSessionExerciseSerializer, SetSerializer, WorkoutTemplateSerializer, WorkoutTemplateExerciseSerializer
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+class ExerciseListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    # /exercises/
+    def get(self, request):
+        exercises = Exercise.objects.all()
+        serializer = ExerciseSerializer(exercises, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+    # /exercises/
+    def post(self, request):
+        serializer = ExerciseSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save(created_by=request.user)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class ExerciseDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    # /exercises/{exercise_id}/
+    def get(self, request, exercise_id):
+        try:
+            exercise = Exercise.objects.get(id=exercise_id)
+        except Exercise.DoesNotExist:
+            return Response({"detail": "exercise does not exist"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = ExerciseSerializer(exercise)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    # /exercises/{exercise_id}/
+    def patch(self, request, exercise_id):
+        try:
+            exercise = Exercise.objects.get(id=exercise_id, created_by=request.user)
+        except Exercise.DoesNotExist:
+            return Response({"detail": "exercise does not exist"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = ExerciseSerializer(exercise, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # /exercises/{exercise_id}/
+    def delete(self, request, exercise_id):
+        try:
+            exercise = Exercise.objects.get(id=exercise_id, created_by=request.user)
+        except Exercise.DoesNotExist:
+            return Response({"detail": "exercise does not exist"}, status=status.HTTP_404_NOT_FOUND)
+
+        exercise.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WorkoutSessionListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    # /sessions/
+    def get(self, request):
+        sessions = WorkoutSession.objects.filter(user=request.user)
+        serializer = WorkoutSessionSerializer(sessions, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    # /sessions/
+    def post(self, request):
+        serializer = WorkoutSessionSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save(user=request.user)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class WorkoutSessionDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self, session_id, user):
+        try:
+            return WorkoutSession.objects.get(id=session_id, user=user)
+        except WorkoutSession.DoesNotExist:
+            return None
+
+    # /sessions/{session_id}/
+    def get(self, request, session_id):
+        session = self.get_object(session_id, request.user)
+        if session is None:
+            return Response({"detail": "session does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = WorkoutSessionSerializer(session)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    # /sessions/{session_id}/
+    def patch(self, request, session_id):
+        session = self.get_object(session_id, request.user)
+        if session is None:
+            return Response({"detail": "session does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = WorkoutSessionSerializer(session, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # /sessions/{session_id}/
+    def delete(self, request, session_id):
+        session = self.get_object(session_id, request.user)
+        if session is None:
+            return Response({"detail": "session does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        session.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WorkoutSessionExerciseListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_session(self, session_id, user):
+        try:
+            return WorkoutSession.objects.get(id=session_id, user=user)
+        except WorkoutSession.DoesNotExist:
+            return None
+
+    # /sessions/{session_id}/exercises/
+    def post(self, request, session_id):
+        session = self.get_session(session_id, request.user)
+        if session is None:
+            return Response({"detail": "session does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = WorkoutSessionExerciseSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save(session=session)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class WorkoutSessionExerciseDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self, session_id, exercise_id, user):
+        try:
+            return WorkoutSessionExercise.objects.get(
+                exercise__id=exercise_id,
+                session__id=session_id,
+                session__user=user
+            )
+        except WorkoutSessionExercise.DoesNotExist:
+            return None
+
+    # /sessions/{session_id}/exercises/{exercise_id}/
+    def patch(self, request, session_id, exercise_id):
+        session_exercise = self.get_object(session_id, exercise_id, request.user)
+        if session_exercise is None:
+            return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = WorkoutSessionExerciseSerializer(session_exercise, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # /sessions/{session_id}/exercises/{exercise_id}/
+    def delete(self, request, session_id, exercise_id):
+        session_exercise = self.get_object(session_id, exercise_id, request.user)
+        if session_exercise is None:
+            return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        session_exercise.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class SetListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_session_exercise(self, session_id, exercise_id, user):
+        try:
+            return WorkoutSessionExercise.objects.get(
+                exercise__id=exercise_id,
+                session__id=session_id,
+                session__user=user
+            )
+        except WorkoutSessionExercise.DoesNotExist:
+            return None
+
+    # /sessions/{session_id}/exercises/{exercise_id}/sets/
+    def post(self, request, session_id, exercise_id):
+        session_exercise = self.get_session_exercise(session_id, exercise_id, request.user)
+        if session_exercise is None:
+            return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = SetSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save(session_exercise=session_exercise)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class SetDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self, session_id, exercise_id, set_id, user):
+        try:
+            return Set.objects.get(
+                id=set_id,
+                session_exercise__exercise__id=exercise_id,
+                session_exercise__session__id=session_id,
+                session_exercise__session__user=user
+            )
+        except Set.DoesNotExist:
+            return None
+
+    # /sessions/{session_id}/exercises/{exercise_id}/sets/{set_id}/
+    def patch(self, request, session_id, exercise_id, set_id):
+        set_obj = self.get_object(session_id, exercise_id, set_id, request.user)
+        if set_obj is None:
+            return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = SetSerializer(set_obj, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # /sessions/{session_id}/exercises/{exercise_id}/sets/{set_id}/
+    def delete(self, request, session_id, exercise_id, set_id):
+        set_obj = self.get_object(session_id, exercise_id, set_id, request.user)
+        if set_obj is None:
+            return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+        set_obj.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WorkoutTemplateListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    # /templates/
+    def get(self, request):
+        templates = WorkoutTemplate.objects.filter(user=request.user)
+        serializer = WorkoutTemplateSerializer(templates, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    # /templates/
+    def post(self, request):
+        serializer = WorkoutTemplateSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save(user=request.user)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class WorkoutTemplateDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self, template_id, user):
+        try:
+            return WorkoutTemplate.objects.get(id=template_id, user=user)
+        except WorkoutTemplate.DoesNotExist:
+            return None
+
+    # /templates/{template_id}/
+    def get(self, request, template_id):
+        template = self.get_object(template_id, request.user)
+        if template is None:
+            return Response({"detail": "template does not exist"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = WorkoutTemplateSerializer(template)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    # /templates/{template_id}/
+    def patch(self, request, template_id):
+        template = self.get_object(template_id, request.user)
+        if template is None:
+            return Response({"detail": "template does not exist"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = WorkoutTemplateSerializer(template, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # /templates/{template_id}/
+    def delete(self, request, template_id):
+        template = self.get_object(template_id, request.user)
+        if template is None:
+            return Response({"detail": "template does not exist"}, status=status.HTTP_404_NOT_FOUND)
+
+        template.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WorkoutTemplateExerciseListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_template(self, template_id, user):
+        try:
+            return WorkoutTemplate.objects.get(id=template_id, user=user)
+        except WorkoutTemplate.DoesNotExist:
+            return None
+
+    # /templates/{template_id}/exercises/
+    def post(self, request, template_id):
+        template = self.get_template(template_id, request.user)
+        if template is None:
+            return Response({"detail": "template does not exist"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = WorkoutTemplateExerciseSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save(template=template)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class WorkoutTemplateExerciseDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self, template_id, exercise_id, user):
+        try:
+            return WorkoutTemplateExercise.objects.get(
+                exercise__id=exercise_id,
+                template__id=template_id,
+                template__user=user
+            )
+        except WorkoutTemplateExercise.DoesNotExist:
+            return None
+
+    # /templates/{template_id}/exercises/{exercise_id}/
+    def patch(self, request, template_id, exercise_id):
+        template_exercise = self.get_object(template_id, exercise_id, request.user)
+        if template_exercise is None:
+            return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = WorkoutTemplateExerciseSerializer(template_exercise, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # /templates/{template_id}/exercises/{exercise_id}/
+    def delete(self, request, template_id, exercise_id):
+        template_exercise = self.get_object(template_id, exercise_id, request.user)
+        if template_exercise is None:
+            return Response({"detail": "not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        template_exercise.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+

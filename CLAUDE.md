@@ -1,0 +1,1 @@
+Always read and follow `gaintrack-architecture.md` as the source of truth for this project's architecture, database schema, API endpoints, and build order.
