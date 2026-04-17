@@ -1,0 +1,219 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { register } from '../../api/auth';
+import { useAuthStore } from '../../stores/authStore';
+
+interface FieldErrors {
+  email?: string;
+  username?: string;
+  password?: string;
+  general?: string;
+}
+
+export default function Register() {
+  const navigate = useNavigate();
+  const setAuth = useAuthStore((s) => s.setAuth);
+
+  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [loading, setLoading] = useState(false);
+
+  function validate() {
+    const next: FieldErrors = {};
+    if (!email) next.email = 'Email is required';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = 'Enter a valid email';
+
+    if (!username) next.username = 'Username is required';
+    else if (username.length < 3) next.username = 'Username must be at least 3 characters';
+    else if (/\s/.test(username)) next.username = 'Username cannot contain spaces';
+
+    if (!password) next.password = 'Password is required';
+    else if (password.length < 8) next.password = 'Password must be at least 8 characters';
+    else if (password !== confirmPassword) next.password = 'Passwords do not match';
+
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErrors({});
+    if (!validate()) return;
+    setLoading(true);
+    try {
+      const data = await register({ email, username, password });
+      setAuth(data.user, data.access, data.refresh);
+      navigate('/dashboard');
+    } catch (err) {
+      if (err && typeof err === 'object') {
+        const apiErrors = err as Record<string, string[]>;
+        setErrors({
+          email: apiErrors.email?.[0],
+          username: apiErrors.username?.[0],
+          password: apiErrors.password?.[0],
+          general: Array.isArray(apiErrors.detail) ? apiErrors.detail[0] : apiErrors.detail as unknown as string,
+        });
+      } else {
+        setErrors({ general: 'Something went wrong' });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-dvh bg-zinc-950 flex">
+      {/* Left brand panel — desktop only */}
+      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 bg-gradient-to-br from-zinc-900 to-zinc-950 border-r border-orange-600">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center">
+            <span className="text-white font-black text-sm">G</span>
+          </div>
+          <span className="text-white font-bold text-xl tracking-tight">GainTrack</span>
+        </div>
+        <div>
+          <h1 className="text-5xl font-bold text-white leading-tight mb-5">
+            Your gains start<br />here.
+          </h1>
+          <p className="text-zinc-400 text-lg leading-relaxed max-w-sm">
+            Join thousands of athletes tracking workouts, nutrition, and personal records — all in one place.
+          </p>
+        </div>
+        <p className="text-zinc-700 text-sm">© 2026 GainTrack</p>
+      </div>
+
+      {/* Right form panel */}
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="w-full max-w-md">
+          {/* Mobile logo */}
+          <div className="flex items-center gap-2.5 mb-10 lg:hidden">
+            <div className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center">
+              <span className="text-white font-black text-sm">G</span>
+            </div>
+            <span className="text-white font-bold text-xl tracking-tight">GainTrack</span>
+          </div>
+
+          <h2 className="text-2xl font-bold text-white mb-1">Create your account</h2>
+          <p className="text-zinc-400 text-sm mb-8">Start tracking your progress today</p>
+
+          <form onSubmit={handleSubmit} noValidate className="space-y-5">
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium text-zinc-300 mb-1.5">
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className={`w-full bg-zinc-800 border text-white rounded-lg px-4 py-3 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition ${errors.email ? 'border-red-500' : 'border-zinc-700'}`}
+              />
+              {errors.email && <p className="text-red-400 text-xs mt-1.5">{errors.email}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="username" className="block text-sm font-medium text-zinc-300 mb-1.5">
+                Username
+              </label>
+              <input
+                id="username"
+                type="text"
+                autoComplete="username"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="johndoe"
+                className={`w-full bg-zinc-800 border text-white rounded-lg px-4 py-3 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition ${errors.username ? 'border-red-500' : 'border-zinc-700'}`}
+              />
+              {errors.username && <p className="text-red-400 text-xs mt-1.5">{errors.username}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="password" className="block text-sm font-medium text-zinc-300 mb-1.5">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className={`w-full bg-zinc-800 border text-white rounded-lg px-4 py-3 pr-11 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition ${errors.password ? 'border-red-500' : 'border-zinc-700'}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+              {errors.password && <p className="text-red-400 text-xs mt-1.5">{errors.password}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="confirm-password" className="block text-sm font-medium text-zinc-300 mb-1.5">
+                Confirm password
+              </label>
+              <div className="relative">
+                <input
+                  id="confirm-password"
+                  type={showConfirm ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-4 py-3 pr-11 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm((v) => !v)}
+                  aria-label={showConfirm ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition cursor-pointer"
+                >
+                  {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            {errors.general && (
+              <p role="alert" className="text-red-400 text-sm">
+                {errors.general}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold rounded-lg px-4 py-3 text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              {loading && <Loader2 size={16} className="animate-spin" />}
+              {loading ? 'Creating account…' : 'Create account'}
+            </button>
+          </form>
+
+          <p className="text-zinc-500 text-sm text-center mt-6">
+            Already have an account?{' '}
+            <Link to="/login" className="text-orange-500 hover:text-orange-400 font-medium transition">
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
