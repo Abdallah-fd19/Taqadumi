@@ -22,4 +22,4 @@ class UserSerializer(serializers.ModelSerializer):
 class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = Profile
-        fields = ['id', 'user', 'display_name', 'bio', 'avatar', 'height_cm', 'weight_kg', 'date_of_birth', 'gender', 'is_public', 'created_at', 'updated_at']
+        fields = ['id', 'display_name', 'bio', 'avatar', 'height_cm', 'weight_kg', 'date_of_birth', 'gender', 'is_public', 'created_at', 'updated_at']
