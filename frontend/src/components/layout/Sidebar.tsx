@@ -12,7 +12,7 @@ import { useAuthStore } from '../../stores/authStore';
 
 const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/workouts', icon: Dumbbell, label: 'Workouts', soon: true },
+  { to: '/workouts', icon: Dumbbell, label: 'Workouts' },
   { to: '/nutrition', icon: Apple, label: 'Nutrition', soon: true },
   { to: '/feed', icon: Users, label: 'Feed', soon: true },
   { to: '/notifications', icon: Bell, label: 'Notifications', soon: true },

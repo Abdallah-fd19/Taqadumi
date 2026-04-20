@@ -83,11 +83,69 @@ function MacroBar({
   );
 }
 
-const recentWorkouts = [
-  { id: 1, name: 'Push Day A', date: 'Today', sets: 18, duration: '52 min' },
-  { id: 2, name: 'Pull Day B', date: 'Yesterday', sets: 16, duration: '45 min' },
-  { id: 3, name: 'Leg Day', date: '3 days ago', sets: 20, duration: '60 min' },
+interface WorkoutSessionSummary {
+  id: string;
+  name: string;
+  started_at: string;
+  ended_at: string | null;
+  total_sets: number;
+}
+
+interface NutritionLogSummary {
+  id: string;
+  date: string;           // YYYY-MM-DD
+  total_calories: number; // computed from entries by serializer
+  total_protein_g: number;
+  total_carbs_g: number;
+  total_fat_g: number;
+}
+
+interface NutritionGoal {
+  id: string;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
+
+function durationMin(startedAt: string, endedAt: string | null): string {
+  if (!endedAt) return 'In progress';
+  const mins = Math.round(
+    (new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 60000,
+  );
+  return `${mins} min`;
+}
+
+function relativeDate(isoString: string): string {
+  const diffMs = Date.now() - new Date(isoString).getTime();
+  const diffDays = Math.floor(diffMs / 86400000);
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  return `${diffDays} days ago`;
+}
+
+const recentWorkouts: WorkoutSessionSummary[] = [
+  { id: 'a0000001-0000-0000-0000-000000000000', name: 'Push Day A', started_at: '2026-04-19T07:30:00Z', ended_at: '2026-04-19T08:22:00Z', total_sets: 18 },
+  { id: 'a0000002-0000-0000-0000-000000000000', name: 'Pull Day B', started_at: '2026-04-18T18:00:00Z', ended_at: '2026-04-18T18:45:00Z', total_sets: 16 },
+  { id: 'a0000003-0000-0000-0000-000000000000', name: 'Leg Day',    started_at: '2026-04-16T17:00:00Z', ended_at: '2026-04-16T18:00:00Z', total_sets: 20 },
 ];
+
+const todayLog: NutritionLogSummary = {
+  id: 'c0000001-0000-0000-0000-000000000000',
+  date: '2026-04-20',
+  total_calories: 1487,
+  total_protein_g: 142,
+  total_carbs_g: 98,
+  total_fat_g: 52,
+};
+
+const nutritionGoal: NutritionGoal = {
+  id: 'd0000001-0000-0000-0000-000000000000',
+  calories: 2400,
+  protein_g: 180,
+  carbs_g: 240,
+  fat_g: 80,
+};
 
 export default function Dashboard() {
   const user = useAuthStore((s) => s.user);
@@ -149,7 +207,7 @@ export default function Dashboard() {
                     {w.name}
                   </p>
                   <p className="text-xs text-zinc-500 mt-0.5">
-                    {w.date} · {w.sets} sets · {w.duration}
+                    {relativeDate(w.started_at)} · {w.total_sets} sets · {durationMin(w.started_at, w.ended_at)}
                   </p>
                 </div>
                 <ChevronRight size={14} className="text-zinc-700 group-hover:text-zinc-400 transition-colors" />
@@ -183,21 +241,21 @@ export default function Dashboard() {
             <div className="flex items-center gap-4 mb-5">
               <div
                 className="relative w-20 h-20 shrink-0 rounded-full"
-                style={{ background: 'conic-gradient(#f97316 223deg, #27272a 0deg)' }}
+                style={{ background: `conic-gradient(#f97316 ${Math.round((todayLog.total_calories / nutritionGoal.calories) * 360)}deg, #27272a 0deg)` }}
               >
                 <div className="absolute inset-1.75 rounded-full bg-zinc-900 flex flex-col items-center justify-center">
-                  <span className="text-base font-bold text-white leading-none">1,487</span>
-                  <span className="text-[10px] text-zinc-500">/ 2,400</span>
+                  <span className="text-base font-bold text-white leading-none">{todayLog.total_calories.toLocaleString()}</span>
+                  <span className="text-[10px] text-zinc-500">/ {nutritionGoal.calories.toLocaleString()}</span>
                 </div>
               </div>
               <div>
-                <p className="text-sm font-semibold text-white">1,487 kcal</p>
-                <p className="text-xs text-zinc-500">913 kcal remaining</p>
+                <p className="text-sm font-semibold text-white">{todayLog.total_calories.toLocaleString()} kcal</p>
+                <p className="text-xs text-zinc-500">{(nutritionGoal.calories - todayLog.total_calories).toLocaleString()} kcal remaining</p>
                 <div className="flex gap-3 mt-2">
                   {[
-                    { label: 'P', value: '142g', color: 'text-blue-400' },
-                    { label: 'C', value: '98g', color: 'text-yellow-400' },
-                    { label: 'F', value: '52g', color: 'text-red-400' },
+                    { label: 'P', value: `${todayLog.total_protein_g}g`, color: 'text-blue-400' },
+                    { label: 'C', value: `${todayLog.total_carbs_g}g`,   color: 'text-yellow-400' },
+                    { label: 'F', value: `${todayLog.total_fat_g}g`,     color: 'text-red-400' },
                   ].map(({ label, value, color }) => (
                     <div key={label} className="text-center">
                       <p className={`text-xs font-bold ${color}`}>{value}</p>
@@ -210,9 +268,9 @@ export default function Dashboard() {
 
             {/* Macro bars */}
             <div className="space-y-3">
-              <MacroBar label="Protein" current={142} goal={180} color="bg-blue-500" />
-              <MacroBar label="Carbs"   current={98}  goal={240} color="bg-yellow-500" />
-              <MacroBar label="Fat"     current={52}  goal={80}  color="bg-red-500" />
+              <MacroBar label="Protein" current={todayLog.total_protein_g} goal={nutritionGoal.protein_g} color="bg-blue-500" />
+              <MacroBar label="Carbs"   current={todayLog.total_carbs_g}   goal={nutritionGoal.carbs_g}   color="bg-yellow-500" />
+              <MacroBar label="Fat"     current={todayLog.total_fat_g}     goal={nutritionGoal.fat_g}     color="bg-red-500" />
             </div>
           </div>
           <div className="px-4 pb-4">

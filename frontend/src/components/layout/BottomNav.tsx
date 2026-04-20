@@ -3,7 +3,7 @@ import { LayoutDashboard, Dumbbell, Apple, Users, Bell } from 'lucide-react';
 
 const items = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Home', active: true },
-  { to: '/workouts', icon: Dumbbell, label: 'Workouts', active: false },
+  { to: '/workouts', icon: Dumbbell, label: 'Workouts', active: true },
   { to: '/nutrition', icon: Apple, label: 'Nutrition', active: false },
   { to: '/feed', icon: Users, label: 'Feed', active: false },
   { to: '/notifications', icon: Bell, label: 'Alerts', active: false },
