@@ -127,6 +127,7 @@ const MUSCLE_COLORS: Record<Exercise['muscle_group'], string> = {
   cardio:    'bg-cyan-500',
 };
 
+
 const FILTERS = ['All', 'This week', 'This month'] as const;
 type Filter = (typeof FILTERS)[number];
 
@@ -173,6 +174,7 @@ export default function Workout() {
   }, {});
   const muscleBreakdown = Object.entries(muscleCounts).sort((a, b) => b[1] - a[1]);
   const maxCount = muscleBreakdown[0]?.[1] ?? 1;
+
 
   return (
     <div className="px-4 py-6 max-w-7xl">
@@ -249,12 +251,13 @@ export default function Workout() {
               <p className="text-zinc-600 text-sm mt-1">Try a different filter or log a new session.</p>
             </div>
           ) : (
-            <div className="space-y-2">
-              {filtered.map((w) => (
+            <div key={`${filter}-${search}`} className="space-y-2">
+              {filtered.map((w, i) => (
                 <Link
                   key={w.id}
                   to={`/workouts/${w.id}`}
-                  className="block bg-zinc-900 border border-zinc-800 hover:border-zinc-700 rounded-xl p-4 transition-colors group"
+                  className="block bg-zinc-900 border border-zinc-800 hover:border-zinc-700 rounded-xl p-4 transition-colors group animate-fade-slide-up"
+                  style={{ animationDelay: `${i * 55}ms` }}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
@@ -308,17 +311,17 @@ export default function Workout() {
             <h2 className="text-sm font-semibold text-white mb-4">This week</h2>
             <div className="grid grid-cols-3 gap-2 text-center">
               <div>
-                <p className="text-xl font-bold text-white">{weekSessions.length}</p>
+                <p className="text-xl font-bold text-white animate-pop-in">{weekSessions.length}</p>
                 <p className="text-[11px] text-zinc-500 mt-0.5">sessions</p>
               </div>
               <div>
-                <p className="text-xl font-bold text-white">
+                <p className="text-xl font-bold text-white animate-pop-in" style={{ animationDelay: '80ms' }}>
                   {weekVolume >= 1000 ? `${(weekVolume / 1000).toFixed(1)}k` : weekVolume}
                 </p>
                 <p className="text-[11px] text-zinc-500 mt-0.5">kg volume</p>
               </div>
               <div>
-                <p className="text-xl font-bold text-white">{weekAvgDuration}</p>
+                <p className="text-xl font-bold text-white animate-pop-in" style={{ animationDelay: '160ms' }}>{weekAvgDuration}</p>
                 <p className="text-[11px] text-zinc-500 mt-0.5">avg min</p>
               </div>
             </div>
@@ -348,7 +351,7 @@ export default function Workout() {
           <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
             <h2 className="text-sm font-semibold text-white mb-4">Muscle focus</h2>
             <div className="space-y-3">
-              {muscleBreakdown.map(([group, count]) => (
+              {muscleBreakdown.map(([group, count], i) => (
                 <div key={group}>
                   <div className="flex justify-between items-center mb-1.5">
                     <span className="text-xs text-zinc-400 capitalize">{group}</span>
@@ -356,8 +359,11 @@ export default function Workout() {
                   </div>
                   <div className="h-1.5 bg-zinc-800 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all ${MUSCLE_COLORS[group as Exercise['muscle_group']] ?? 'bg-zinc-600'}`}
-                      style={{ width: `${(count / maxCount) * 100}%` }}
+                      className={`h-full rounded-full animate-bar-fill ${MUSCLE_COLORS[group as Exercise['muscle_group']] ?? 'bg-zinc-600'}`}
+                      style={{
+                        '--bar-width': `${(count / maxCount) * 100}%`,
+                        animationDelay: `${i * 80}ms`,
+                      } as React.CSSProperties}
                     />
                   </div>
                 </div>
