@@ -1,30 +1,19 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Flame, Trophy, Search } from 'lucide-react';
+import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Flame, Trophy, Search, Trash2 } from 'lucide-react';
+import { fetchSessions, deleteSession, fetchTemplates } from '../../api/workouts';
+import type { WorkoutSession, WorkoutTemplate, Exercise } from '../../api/workouts';
+import { useAuthStore } from '../../stores/authStore';
 
-interface Exercise {
-  id: string;
-  name: string;
-  muscle_group: 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'core' | 'cardio';
-  equipment: 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight' | 'other';
-}
-
-interface SessionExercise {
-  id: string;
-  exercise: Exercise;
-  order: number;
-  notes: string | null;
-}
-
-interface WorkoutSession {
-  id: string;
-  name: string;
-  started_at: string;
-  ended_at: string | null;
-  notes: string | null;
-  session_exercises: SessionExercise[];
-  total_sets: number;
-  total_volume_kg: number;
+function formatApiError(err: unknown): string {
+  if (err && typeof err === 'object') {
+    const e = err as Record<string, unknown>;
+    if ('detail' in e) return String(e.detail);
+    return Object.entries(e)
+      .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
+      .join(' | ');
+  }
+  return String(err);
 }
 
 function durationMin(startedAt: string, endedAt: string | null): string {
@@ -44,78 +33,6 @@ function formatTimestamp(isoString: string): string {
   });
 }
 
-const workouts: WorkoutSession[] = [
-  {
-    id: 'a0000001-0000-0000-0000-000000000000',
-    name: 'Push Day A',
-    started_at: '2026-04-19T07:30:00Z',
-    ended_at: '2026-04-19T08:22:00Z',
-    notes: null,
-    session_exercises: [
-      { id: 'b0000001-0000-0000-0000-000000000000', exercise: { id: 'e0000001-0000-0000-0000-000000000000', name: 'Bench Press',     muscle_group: 'chest',     equipment: 'barbell'    }, order: 0, notes: null },
-      { id: 'b0000002-0000-0000-0000-000000000000', exercise: { id: 'e0000002-0000-0000-0000-000000000000', name: 'Overhead Press',  muscle_group: 'shoulders', equipment: 'barbell'    }, order: 1, notes: null },
-      { id: 'b0000003-0000-0000-0000-000000000000', exercise: { id: 'e0000003-0000-0000-0000-000000000000', name: 'Tricep Pushdown', muscle_group: 'arms',      equipment: 'cable'      }, order: 2, notes: null },
-    ],
-    total_sets: 18,
-    total_volume_kg: 6240,
-  },
-  {
-    id: 'a0000002-0000-0000-0000-000000000000',
-    name: 'Pull Day B',
-    started_at: '2026-04-18T18:00:00Z',
-    ended_at: '2026-04-18T18:45:00Z',
-    notes: null,
-    session_exercises: [
-      { id: 'b0000004-0000-0000-0000-000000000000', exercise: { id: 'e0000004-0000-0000-0000-000000000000', name: 'Deadlift',    muscle_group: 'back', equipment: 'barbell'    }, order: 0, notes: null },
-      { id: 'b0000005-0000-0000-0000-000000000000', exercise: { id: 'e0000005-0000-0000-0000-000000000000', name: 'Barbell Row', muscle_group: 'back', equipment: 'barbell'    }, order: 1, notes: null },
-      { id: 'b0000006-0000-0000-0000-000000000000', exercise: { id: 'e0000006-0000-0000-0000-000000000000', name: 'Pull-ups',    muscle_group: 'back', equipment: 'bodyweight' }, order: 2, notes: null },
-    ],
-    total_sets: 16,
-    total_volume_kg: 5100,
-  },
-  {
-    id: 'a0000003-0000-0000-0000-000000000000',
-    name: 'Leg Day',
-    started_at: '2026-04-16T17:00:00Z',
-    ended_at: '2026-04-16T18:00:00Z',
-    notes: null,
-    session_exercises: [
-      { id: 'b0000007-0000-0000-0000-000000000000', exercise: { id: 'e0000007-0000-0000-0000-000000000000', name: 'Squat',             muscle_group: 'legs', equipment: 'barbell' }, order: 0, notes: null },
-      { id: 'b0000008-0000-0000-0000-000000000000', exercise: { id: 'e0000008-0000-0000-0000-000000000000', name: 'Leg Press',         muscle_group: 'legs', equipment: 'machine' }, order: 1, notes: null },
-      { id: 'b0000009-0000-0000-0000-000000000000', exercise: { id: 'e0000009-0000-0000-0000-000000000000', name: 'Romanian Deadlift', muscle_group: 'legs', equipment: 'barbell' }, order: 2, notes: null },
-    ],
-    total_sets: 20,
-    total_volume_kg: 8840,
-  },
-  {
-    id: 'a0000004-0000-0000-0000-000000000000',
-    name: 'Push Day A',
-    started_at: '2026-04-07T07:00:00Z',
-    ended_at: '2026-04-07T07:50:00Z',
-    notes: null,
-    session_exercises: [
-      { id: 'b000000a-0000-0000-0000-000000000000', exercise: { id: 'e0000001-0000-0000-0000-000000000000', name: 'Bench Press',     muscle_group: 'chest',     equipment: 'barbell'  }, order: 0, notes: null },
-      { id: 'b000000b-0000-0000-0000-000000000000', exercise: { id: 'e0000002-0000-0000-0000-000000000000', name: 'Overhead Press',  muscle_group: 'shoulders', equipment: 'barbell'  }, order: 1, notes: null },
-      { id: 'b000000c-0000-0000-0000-000000000000', exercise: { id: 'e000000a-0000-0000-0000-000000000000', name: 'Incline DB Press', muscle_group: 'chest',     equipment: 'dumbbell' }, order: 2, notes: null },
-    ],
-    total_sets: 17,
-    total_volume_kg: 6020,
-  },
-  {
-    id: 'a0000005-0000-0000-0000-000000000000',
-    name: 'Pull Day B',
-    started_at: '2026-03-31T18:30:00Z',
-    ended_at: '2026-03-31T19:13:00Z',
-    notes: null,
-    session_exercises: [
-      { id: 'b000000d-0000-0000-0000-000000000000', exercise: { id: 'e0000004-0000-0000-0000-000000000000', name: 'Deadlift',   muscle_group: 'back',      equipment: 'barbell' }, order: 0, notes: null },
-      { id: 'b000000e-0000-0000-0000-000000000000', exercise: { id: 'e000000b-0000-0000-0000-000000000000', name: 'Cable Row',  muscle_group: 'back',      equipment: 'cable'   }, order: 1, notes: null },
-      { id: 'b000000f-0000-0000-0000-000000000000', exercise: { id: 'e000000c-0000-0000-0000-000000000000', name: 'Face Pulls', muscle_group: 'shoulders', equipment: 'cable'   }, order: 2, notes: null },
-    ],
-    total_sets: 15,
-    total_volume_kg: 4980,
-  },
-];
 
 const MUSCLE_COLORS: Record<Exercise['muscle_group'], string> = {
   chest:     'bg-blue-500',
@@ -134,8 +51,46 @@ type Filter = (typeof FILTERS)[number];
 export default function Workout() {
   const [filter, setFilter] = useState<Filter>('All');
   const [search, setSearch] = useState('');
+  const [workouts, setWorkouts] = useState<WorkoutSession[]>([]);
+  const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const accessToken = useAuthStore((s) => s.accessToken);
 
-  const filtered = workouts.filter((w) => {
+  useEffect(() => {
+    if (!accessToken) return;
+    (async () => {
+      try {
+        const [sessions, tmpl] = await Promise.all([
+          fetchSessions(accessToken),
+          fetchTemplates(accessToken),
+        ]);
+        setWorkouts(sessions);
+        setTemplates(tmpl);
+      } catch (err) {
+        setError(err);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [accessToken]);
+
+  async function handleDelete(e: React.MouseEvent, sessionId: string) {
+    e.preventDefault();
+    if (!accessToken) return;
+    setDeletingId(sessionId);
+    try {
+      await deleteSession(accessToken, sessionId);
+      setWorkouts((prev) => prev.filter((w) => w.id !== sessionId));
+    } catch (err) {
+      setError(err);
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  const filtered = workouts.filter((w: WorkoutSession) => {
     if (search && !w.name.toLowerCase().includes(search.toLowerCase())) return false;
     if (filter === 'This week') {
       const cutoff = new Date();
@@ -153,12 +108,12 @@ export default function Workout() {
   // Right panel: this-week stats
   const cutoff7 = new Date();
   cutoff7.setDate(cutoff7.getDate() - 7);
-  const weekSessions = workouts.filter((w) => new Date(w.started_at) >= cutoff7);
-  const weekVolume = weekSessions.reduce((s, w) => s + w.total_volume_kg, 0);
+  const weekSessions = workouts.filter((w: WorkoutSession) => new Date(w.started_at) >= cutoff7);
+  const weekVolume = weekSessions.reduce((s: number, w: WorkoutSession) => s + w.total_volume_kg, 0);
   const weekAvgDuration =
     weekSessions.length > 0
       ? Math.round(
-          weekSessions.reduce((s, w) => {
+          weekSessions.reduce((s: number, w: WorkoutSession) => {
             if (!w.ended_at) return s;
             return s + (new Date(w.ended_at).getTime() - new Date(w.started_at).getTime()) / 60000;
           }, 0) / weekSessions.length,
@@ -166,14 +121,22 @@ export default function Workout() {
       : 0;
 
   // Right panel: muscle breakdown across all sessions
-  const muscleCounts = workouts.reduce<Record<string, number>>((acc, w) => {
+  const muscleCounts = workouts.reduce<Record<string, number>>((acc, w: WorkoutSession) => {
     w.session_exercises.forEach((se) => {
       acc[se.exercise.muscle_group] = (acc[se.exercise.muscle_group] ?? 0) + 1;
     });
     return acc;
   }, {});
-  const muscleBreakdown = Object.entries(muscleCounts).sort((a, b) => b[1] - a[1]);
+  const muscleBreakdown = Object.entries(muscleCounts).sort((a, b) => b[1] - a[1]) as [string, number][];
   const maxCount = muscleBreakdown[0]?.[1] ?? 1;
+
+  // Day dots: compute Mon of current week dynamically
+  const todayMs = Date.now();
+  const todayDate = new Date(todayMs);
+  const dayOfWeek = todayDate.getDay(); // 0=Sun
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(todayDate);
+  monday.setDate(todayDate.getDate() + mondayOffset);
 
 
   return (
@@ -244,7 +207,15 @@ export default function Workout() {
           </div>
 
           {/* Workout list */}
-          {filtered.length === 0 ? (
+          {loading ? (
+            <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-12 text-center">
+              <p className="text-zinc-500 text-sm">Loading workouts…</p>
+            </div>
+          ) : error ? (
+            <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-12 text-center">
+              <p className="text-red-400 text-sm">{formatApiError(error)}</p>
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-12 text-center">
               <Dumbbell size={32} className="text-zinc-700 mx-auto mb-3" />
               <p className="text-zinc-400 font-medium">No workouts found</p>
@@ -274,7 +245,16 @@ export default function Workout() {
                         </p>
                       </div>
                     </div>
-                    <ChevronRight size={14} className="text-zinc-700 group-hover:text-zinc-400 transition-colors shrink-0 mt-1" />
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={(e) => handleDelete(e, w.id)}
+                        disabled={deletingId === w.id}
+                        className="p-1.5 rounded-md text-zinc-600 hover:text-red-400 hover:bg-red-400/10 transition-colors disabled:opacity-40"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                      <ChevronRight size={14} className="text-zinc-700 group-hover:text-zinc-400 transition-colors mt-0.5" />
+                    </div>
                   </div>
 
                   <div className="flex gap-4 mt-3 pt-3 border-t border-zinc-800">
@@ -331,11 +311,10 @@ export default function Workout() {
               <p className="text-[11px] text-zinc-600 mb-2">Mon – Sun</p>
               <div className="flex gap-1.5">
                 {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => {
-                  // Apr 14 = Mon of this week (today = Apr 20 = Sun)
-                  const weekStart = new Date('2026-04-14T00:00:00Z');
-                  weekStart.setDate(weekStart.getDate() + i);
-                  const dayStr = weekStart.toISOString().slice(0, 10);
-                  const hasSession = workouts.some((w) => w.started_at.slice(0, 10) === dayStr);
+                  const d = new Date(monday);
+                  d.setDate(monday.getDate() + i);
+                  const dayStr = d.toISOString().slice(0, 10);
+                  const hasSession = workouts.some((w: WorkoutSession) => w.started_at.slice(0, 10) === dayStr);
                   return (
                     <div key={i} className="flex-1 flex flex-col items-center gap-1">
                       <div className={`w-full aspect-square rounded-md ${hasSession ? 'bg-orange-500' : 'bg-zinc-800'}`} />
@@ -372,26 +351,28 @@ export default function Workout() {
           </div>
 
           {/* Quick actions */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-            <h2 className="text-sm font-semibold text-white mb-3">Quick start</h2>
-            <div className="space-y-2">
-              {['Push Day A', 'Pull Day B', 'Leg Day'].map((name) => (
-                <Link
-                  key={name}
-                  to="/workouts/new"
-                  className="flex items-center justify-between w-full px-3 py-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-colors group"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-6 h-6 rounded bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
-                      <Dumbbell size={12} />
+          {templates.length > 0 && (
+            <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+              <h2 className="text-sm font-semibold text-white mb-3">Quick start</h2>
+              <div className="space-y-2">
+                {templates.map((t) => (
+                  <Link
+                    key={t.id}
+                    to={`/workouts/new?template=${t.id}`}
+                    className="flex items-center justify-between w-full px-3 py-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-colors group"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-6 h-6 rounded bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
+                        <Dumbbell size={12} />
+                      </div>
+                      <span className="text-sm text-zinc-300 group-hover:text-white transition-colors">{t.name}</span>
                     </div>
-                    <span className="text-sm text-zinc-300 group-hover:text-white transition-colors">{name}</span>
-                  </div>
-                  <Plus size={14} className="text-zinc-600 group-hover:text-orange-500 transition-colors" />
-                </Link>
-              ))}
+                    <Plus size={14} className="text-zinc-600 group-hover:text-orange-500 transition-colors" />
+                  </Link>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

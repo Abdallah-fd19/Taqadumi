@@ -1,0 +1,413 @@
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, Plus, Check, Trash2, Dumbbell, X, Search } from 'lucide-react';
+import {
+  createSession,
+  updateSession,
+  fetchExercises,
+  addSessionExercise,
+  removeSessionExercise,
+  addSet,
+  deleteSet,
+} from '../../api/workouts';
+import type { Exercise, WorkoutSet } from '../../api/workouts';
+import { useAuthStore } from '../../stores/authStore';
+
+function formatElapsed(s: number): string {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+}
+
+function formatApiError(err: unknown): string {
+  if (err && typeof err === 'object') {
+    const e = err as Record<string, unknown>;
+    if ('detail' in e) return String(e.detail);
+    return Object.entries(e)
+      .map(([f, m]) => `${f}: ${Array.isArray(m) ? m.join(', ') : m}`)
+      .join(' | ');
+  }
+  return String(err);
+}
+
+interface ActiveExercise {
+  seId: string;
+  exercise: Exercise;
+  sets: WorkoutSet[];
+}
+
+interface PendingSet {
+  weight: string;
+  reps: string;
+}
+
+export default function WorkoutLogger() {
+  const navigate = useNavigate();
+  const accessToken = useAuthStore((s) => s.accessToken);
+
+  const [phase, setPhase] = useState<'setup' | 'active'>('setup');
+  const [sessionName, setSessionName] = useState('');
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [exercises, setExercises] = useState<ActiveExercise[]>([]);
+  const [elapsed, setElapsed] = useState(0);
+
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [allExercises, setAllExercises] = useState<Exercise[]>([]);
+  const [exerciseSearch, setExerciseSearch] = useState('');
+  const [addingExerciseId, setAddingExerciseId] = useState<string | null>(null);
+
+  const [pendingSets, setPendingSets] = useState<Record<string, PendingSet>>({});
+  const [loggingSetId, setLoggingSetId] = useState<string | null>(null);
+
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (phase !== 'active') return;
+    intervalRef.current = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [phase]);
+
+  async function handleStart() {
+    if (!accessToken) return;
+    setStarting(true);
+    setError(null);
+    try {
+      const session = await createSession(accessToken, {
+        name: sessionName.trim() || 'Workout',
+        started_at: new Date().toISOString(),
+      });
+      setSessionId(session.id);
+      setPhase('active');
+      (async () => {
+        try {
+          setAllExercises(await fetchExercises(accessToken));
+        } catch { /* non-critical */ }
+      })();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  async function handleAddExercise(exercise: Exercise) {
+    if (!accessToken || !sessionId) return;
+    setAddingExerciseId(exercise.id);
+    try {
+      const se = await addSessionExercise(accessToken, sessionId, {
+        exercise_id: exercise.id,
+        order: exercises.length,
+      });
+      setExercises((prev) => [...prev, { seId: se.id, exercise: se.exercise, sets: se.sets }]);
+      setPickerOpen(false);
+      setExerciseSearch('');
+    } catch (err) {
+      setError(err);
+    } finally {
+      setAddingExerciseId(null);
+    }
+  }
+
+  async function handleRemoveExercise(seId: string, exerciseId: string) {
+    if (!accessToken || !sessionId) return;
+    try {
+      await removeSessionExercise(accessToken, sessionId, exerciseId);
+      setExercises((prev) => prev.filter((e) => e.seId !== seId));
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleLogSet(seId: string, exerciseId: string) {
+    if (!accessToken || !sessionId) return;
+    const pending = pendingSets[seId];
+    if (!pending?.weight || !pending?.reps) return;
+    const weight = parseFloat(pending.weight);
+    const reps = parseInt(pending.reps);
+    if (isNaN(weight) || isNaN(reps)) return;
+
+    const ex = exercises.find((e) => e.seId === seId);
+    if (!ex) return;
+
+    setLoggingSetId(seId);
+    try {
+      const set = await addSet(accessToken, sessionId, exerciseId, {
+        set_number: ex.sets.length + 1,
+        weight_kg: weight,
+        reps,
+        is_completed: true,
+      });
+      setExercises((prev) =>
+        prev.map((e) => e.seId === seId ? { ...e, sets: [...e.sets, set] } : e)
+      );
+      setPendingSets((prev) => ({ ...prev, [seId]: { weight: '', reps: '' } }));
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoggingSetId(null);
+    }
+  }
+
+  async function handleDeleteSet(seId: string, exerciseId: string, setId: string) {
+    if (!accessToken || !sessionId) return;
+    try {
+      await deleteSet(accessToken, sessionId, exerciseId, setId);
+      setExercises((prev) =>
+        prev.map((e) =>
+          e.seId === seId ? { ...e, sets: e.sets.filter((s) => s.id !== setId) } : e
+        )
+      );
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleFinish() {
+    if (!accessToken || !sessionId) return;
+    try {
+      await updateSession(accessToken, sessionId, { ended_at: new Date().toISOString() });
+      navigate('/workouts');
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  const addedExerciseIds = new Set(exercises.map((e) => e.exercise.id));
+
+  const filteredExercises = allExercises.filter(
+    (e) =>
+      !addedExerciseIds.has(e.id) &&
+      e.name.toLowerCase().includes(exerciseSearch.toLowerCase()),
+  );
+
+  // ── Setup ────────────────────────────────────────────────────────────────
+  if (phase === 'setup') {
+    return (
+      <div className="px-4 py-6 max-w-lg mx-auto">
+        <button
+          onClick={() => navigate('/workouts')}
+          className="flex items-center gap-1.5 text-zinc-500 hover:text-white text-sm mb-6 transition-colors"
+        >
+          <ArrowLeft size={15} />
+          Back
+        </button>
+
+        <h1 className="text-2xl font-bold text-white mb-1">New Workout</h1>
+        <p className="text-zinc-500 text-sm mb-8">Name your session and start logging.</p>
+
+        {!!error && (
+          <div className="mb-4 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20">
+            <p className="text-red-400 text-sm">{formatApiError(error)}</p>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          <div>
+            <label htmlFor="session-name" className="block text-xs font-medium text-zinc-400 mb-1.5">
+              Session name
+            </label>
+            <input
+              id="session-name"
+              type="text"
+              placeholder="e.g. Push Day, Leg Day…"
+              value={sessionName}
+              onChange={(e) => setSessionName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleStart()}
+              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600"
+            />
+          </div>
+
+          <button
+            onClick={handleStart}
+            disabled={starting}
+            className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
+          >
+            {starting ? 'Starting…' : <><Plus size={16} /> Start Workout</>}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Active ───────────────────────────────────────────────────────────────
+  return (
+    <div className="px-4 py-6 max-w-lg mx-auto pb-24">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-lg font-bold text-white">{sessionName || 'Workout'}</h1>
+          <p className="text-orange-400 text-sm font-mono mt-0.5">{formatElapsed(elapsed)}</p>
+        </div>
+        <button
+          onClick={handleFinish}
+          className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+        >
+          Finish
+        </button>
+      </div>
+
+      {!!error && (
+        <div className="mb-4 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20">
+          <p className="text-red-400 text-sm">{formatApiError(error)}</p>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {exercises.map((ex) => (
+          <div key={ex.seId} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-lg bg-orange-500/10 text-orange-500 flex items-center justify-center shrink-0">
+                  <Dumbbell size={13} />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-white">{ex.exercise.name}</p>
+                  <p className="text-[11px] text-zinc-500 capitalize">
+                    {ex.exercise.muscle_group} · {ex.exercise.equipment}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => handleRemoveExercise(ex.seId, ex.exercise.id)}
+                aria-label="Remove exercise"
+                className="p-1.5 rounded-md text-zinc-600 hover:text-red-400 hover:bg-red-400/10 transition-colors"
+              >
+                <X size={13} />
+              </button>
+            </div>
+
+            {ex.sets.length > 0 && (
+              <div className="flex items-center gap-2 mb-1 px-1">
+                <span className="w-5 text-[10px] text-zinc-600">#</span>
+                <span className="flex-1 text-[10px] text-zinc-600">kg</span>
+                <span className="flex-1 text-[10px] text-zinc-600">reps</span>
+                <span className="w-7" />
+              </div>
+            )}
+
+            {ex.sets.map((s) => (
+              <div key={s.id} className="flex items-center gap-2 mb-1 px-1">
+                <span className="w-5 text-xs text-zinc-500 tabular-nums">{s.set_number}</span>
+                <span className="flex-1 text-xs text-white tabular-nums">{s.weight_kg ?? '—'}</span>
+                <span className="flex-1 text-xs text-white tabular-nums">{s.reps ?? '—'}</span>
+                <button
+                  onClick={() => handleDeleteSet(ex.seId, ex.exercise.id, s.id)}
+                  aria-label="Delete set"
+                  className="w-7 flex items-center justify-center text-zinc-700 hover:text-red-400 transition-colors"
+                >
+                  <Trash2 size={11} />
+                </button>
+              </div>
+            ))}
+
+            <div className="flex items-center gap-2 mt-2.5 px-1">
+              <span className="w-5 text-xs text-zinc-600 tabular-nums">{ex.sets.length + 1}</span>
+              <input
+                type="number"
+                placeholder="kg"
+                value={pendingSets[ex.seId]?.weight ?? ''}
+                onChange={(e) =>
+                  setPendingSets((prev) => ({
+                    ...prev,
+                    [ex.seId]: { weight: e.target.value, reps: prev[ex.seId]?.reps ?? '' },
+                  }))
+                }
+                className="flex-1 bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600 tabular-nums"
+              />
+              <input
+                type="number"
+                placeholder="reps"
+                value={pendingSets[ex.seId]?.reps ?? ''}
+                onChange={(e) =>
+                  setPendingSets((prev) => ({
+                    ...prev,
+                    [ex.seId]: { reps: e.target.value, weight: prev[ex.seId]?.weight ?? '' },
+                  }))
+                }
+                onKeyDown={(e) => e.key === 'Enter' && handleLogSet(ex.seId, ex.exercise.id)}
+                className="flex-1 bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600 tabular-nums"
+              />
+              <button
+                onClick={() => handleLogSet(ex.seId, ex.exercise.id)}
+                disabled={loggingSetId === ex.seId}
+                aria-label="Log set"
+                className="w-7 h-7 flex items-center justify-center rounded-md bg-orange-500/15 text-orange-500 hover:bg-orange-500/25 disabled:opacity-40 transition-colors"
+              >
+                <Check size={13} />
+              </button>
+            </div>
+          </div>
+        ))}
+
+        <button
+          onClick={() => setPickerOpen(true)}
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-zinc-700 hover:border-orange-500/50 hover:bg-orange-500/5 text-zinc-500 hover:text-orange-500 text-sm transition-colors"
+        >
+          <Plus size={14} />
+          Add Exercise
+        </button>
+      </div>
+
+      {/* Exercise picker overlay */}
+      {pickerOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950/95">
+          <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-800">
+            <h2 className="text-sm font-semibold text-white">Add Exercise</h2>
+            <button
+              onClick={() => { setPickerOpen(false); setExerciseSearch(''); }}
+              aria-label="Close"
+              className="p-1.5 rounded-md text-zinc-400 hover:text-white transition-colors"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="px-4 py-3 border-b border-zinc-800">
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+              <input
+                autoFocus
+                type="text"
+                placeholder="Search exercises…"
+                value={exerciseSearch}
+                onChange={(e) => setExerciseSearch(e.target.value)}
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-8 pr-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-4 py-2">
+            {filteredExercises.length === 0 ? (
+              <p className="text-zinc-600 text-sm text-center py-8">No exercises found</p>
+            ) : (
+              filteredExercises.map((ex) => (
+                <button
+                  key={ex.id}
+                  onClick={() => handleAddExercise(ex)}
+                  disabled={addingExerciseId === ex.id}
+                  className="w-full flex items-center justify-between px-3 py-3 rounded-xl hover:bg-zinc-800 disabled:opacity-50 transition-colors group text-left"
+                >
+                  <div>
+                    <p className="text-sm text-white group-hover:text-orange-400 transition-colors">
+                      {ex.name}
+                    </p>
+                    <p className="text-[11px] text-zinc-500 capitalize mt-0.5">
+                      {ex.muscle_group} · {ex.equipment}
+                    </p>
+                  </div>
+                  <Plus size={14} className="text-zinc-600 group-hover:text-orange-500 transition-colors shrink-0" />
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -6,6 +6,8 @@ import ProtectedRoute from './components/layout/ProtectedRoute';
 import AppLayout from './components/layout/AppLayout';
 import Dashboard from './pages/dashboard/Dashboard';
 import Workouts from './pages/workout/Workouts';
+import WorkoutLogger from './pages/workout/WorkoutLogger';
+import WorkoutDetail from './pages/workout/WorkoutDetail';
 
 export default function App() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -26,6 +28,8 @@ export default function App() {
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/workouts" element={<Workouts />} />
+            <Route path="/workouts/new" element={<WorkoutLogger />} />
+            <Route path="/workouts/:id" element={<WorkoutDetail />} />
           </Route>
         </Route>
 
