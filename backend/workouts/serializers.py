@@ -37,6 +37,46 @@ class WorkoutSessionSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at', 'updated_at']
 
 
+class WorkoutSessionExerciseSlimSerializer(serializers.ModelSerializer):
+    exercise = ExerciseSerializer(read_only=True)
+
+    class Meta:
+        model = WorkoutSessionExercise
+        fields = ['id', 'exercise', 'order', 'notes']
+
+
+class WorkoutSessionStatsSerializer(serializers.ModelSerializer):
+    total_sets = serializers.SerializerMethodField()
+    total_volume_kg = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WorkoutSession
+        fields = [
+            'id', 'name', 'notes', 'started_at', 'ended_at', 'created_at', 'updated_at',
+            'session_exercises', 'total_sets', 'total_volume_kg',
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def get_total_sets(self, obj):
+        return sum(se.sets.count() for se in obj.session_exercises.all())
+
+    def get_total_volume_kg(self, obj):
+        total = 0.0
+        for se in obj.session_exercises.all():
+            for s in se.sets.all():
+                if s.weight_kg and s.reps:
+                    total += float(s.weight_kg) * s.reps
+        return round(total, 2)
+
+
+class WorkoutSessionListSerializer(WorkoutSessionStatsSerializer):
+    session_exercises = WorkoutSessionExerciseSlimSerializer(many=True, read_only=True)
+
+
+class WorkoutSessionDetailSerializer(WorkoutSessionStatsSerializer):
+    session_exercises = WorkoutSessionExerciseSerializer(many=True, read_only=True)
+
+
 class WorkoutTemplateExerciseSerializer(serializers.ModelSerializer):
     exercise = ExerciseSerializer(read_only=True)
     exercise_id = serializers.UUIDField(write_only=True)

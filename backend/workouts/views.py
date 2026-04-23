@@ -1,6 +1,6 @@
 from django.shortcuts import render
 from .models import Exercise, WorkoutSession, WorkoutSessionExercise, Set, WorkoutTemplate, WorkoutTemplateExercise
-from .serializers import ExerciseSerializer, WorkoutSessionSerializer, WorkoutSessionExerciseSerializer, SetSerializer, WorkoutTemplateSerializer, WorkoutTemplateExerciseSerializer
+from .serializers import ExerciseSerializer, WorkoutSessionSerializer, WorkoutSessionListSerializer, WorkoutSessionDetailSerializer, WorkoutSessionExerciseSerializer, SetSerializer, WorkoutTemplateSerializer, WorkoutTemplateExerciseSerializer
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -64,8 +64,12 @@ class WorkoutSessionListCreateView(APIView):
 
     # /sessions/
     def get(self, request):
-        sessions = WorkoutSession.objects.filter(user=request.user)
-        serializer = WorkoutSessionSerializer(sessions, many=True)
+        sessions = (
+            WorkoutSession.objects
+            .filter(user=request.user)
+            .prefetch_related('session_exercises__exercise', 'session_exercises__sets')
+        )
+        serializer = WorkoutSessionListSerializer(sessions, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     # /sessions/
@@ -82,7 +86,11 @@ class WorkoutSessionDetailView(APIView):
 
     def get_object(self, session_id, user):
         try:
-            return WorkoutSession.objects.get(id=session_id, user=user)
+            return (
+                WorkoutSession.objects
+                .prefetch_related('session_exercises__exercise', 'session_exercises__sets')
+                .get(id=session_id, user=user)
+            )
         except WorkoutSession.DoesNotExist:
             return None
 
@@ -91,7 +99,7 @@ class WorkoutSessionDetailView(APIView):
         session = self.get_object(session_id, request.user)
         if session is None:
             return Response({"detail": "session does not exist"}, status=status.HTTP_404_NOT_FOUND)
-        serializer = WorkoutSessionSerializer(session)
+        serializer = WorkoutSessionDetailSerializer(session)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     # /sessions/{session_id}/
