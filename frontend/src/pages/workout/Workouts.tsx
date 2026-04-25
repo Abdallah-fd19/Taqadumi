@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Flame, Trophy, Search, Trash2 } from 'lucide-react';
+import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Flame, Search, Trash2 } from 'lucide-react';
 import { fetchSessions, deleteSession, fetchTemplates } from '../../api/workouts';
 import type { WorkoutSession, WorkoutTemplate, Exercise } from '../../api/workouts';
 import { useAuthStore } from '../../stores/authStore';
@@ -22,6 +22,30 @@ function durationMin(startedAt: string, endedAt: string | null): string {
     (new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 60000,
   );
   return `${mins} min`;
+}
+
+function calcStreak(sessions: WorkoutSession[]): number {
+  const dates = new Set(sessions.map((w) => w.started_at.slice(0, 10)));
+  const d = new Date();
+  if (!dates.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 1);
+  let streak = 0;
+  while (dates.has(d.toISOString().slice(0, 10))) {
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
+function calcBestStreak(sessions: WorkoutSession[]): number {
+  const dates = [...new Set(sessions.map((w) => w.started_at.slice(0, 10)))].sort();
+  if (dates.length === 0) return 0;
+  let best = 1, current = 1;
+  for (let i = 1; i < dates.length; i++) {
+    const diff = (new Date(dates[i]).getTime() - new Date(dates[i - 1]).getTime()) / 86400000;
+    current = diff === 1 ? current + 1 : 1;
+    if (current > best) best = current;
+  }
+  return best;
 }
 
 function formatTimestamp(isoString: string): string {
@@ -130,6 +154,19 @@ export default function Workout() {
   const muscleBreakdown = Object.entries(muscleCounts).sort((a, b) => b[1] - a[1]) as [string, number][];
   const maxCount = muscleBreakdown[0]?.[1] ?? 1;
 
+  // Stats row
+  const now = new Date();
+  const monthSessions = workouts.filter((w)=>{
+    const wTime = new Date(w.started_at)
+    return wTime.getMonth() === now.getMonth() && wTime.getFullYear() === now.getFullYear()
+  });
+  const currentStreak = calcStreak(workouts);
+  const bestStreak = calcBestStreak(workouts);
+  const monthVolume = monthSessions.reduce((s, w) => s + w.total_volume_kg, 0);
+  const monthVolumeLabel = monthVolume >= 1000
+    ? `${(monthVolume / 1000).toFixed(1)}k kg`
+    : `${Math.round(monthVolume)} kg`;
+
   // Day dots: compute Mon of current week dynamically
   const todayMs = Date.now();
   const todayDate = new Date(todayMs);
@@ -162,9 +199,9 @@ export default function Workout() {
           {/* Stats row */}
           <div className="grid grid-cols-3 gap-3 mb-6">
             {[
-              { icon: Dumbbell, label: 'Total',  value: '24', sub: 'this month', accent: true },
-              { icon: Flame,    label: 'Streak', value: '6d', sub: 'best: 14d',  accent: true },
-              { icon: Trophy,   label: 'PRs',    value: '3',  sub: 'this month', accent: false },
+              { icon: Dumbbell,    label: 'Total',  value: String(monthSessions.length), sub: 'this month',            accent: true  },
+              { icon: Flame,       label: 'Streak', value: `${currentStreak}d`,          sub: `best: ${bestStreak}d`,  accent: true  },
+              { icon: TrendingUp,  label: 'Volume', value: monthVolumeLabel,              sub: 'this month',            accent: false },
             ].map(({ icon: Icon, label, value, sub, accent }) => (
               <div key={label} className="bg-zinc-900 border border-zinc-800 rounded-xl p-3 flex items-start gap-2.5">
                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${accent ? 'bg-orange-500/15 text-orange-500' : 'bg-zinc-800 text-zinc-400'}`}>

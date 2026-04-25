@@ -1,12 +1,12 @@
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Dumbbell, Apple, Users, Bell } from 'lucide-react';
+import { LayoutDashboard, Dumbbell, ListChecks, Apple, Users } from 'lucide-react';
 
 const items = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Home', active: true },
   { to: '/workouts', icon: Dumbbell, label: 'Workouts', active: true },
+  { to: '/exercises', icon: ListChecks, label: 'Exercises', active: true },
   { to: '/nutrition', icon: Apple, label: 'Nutrition', active: false },
   { to: '/feed', icon: Users, label: 'Feed', active: false },
-  { to: '/notifications', icon: Bell, label: 'Alerts', active: false },
 ];
 
 export default function BottomNav() {

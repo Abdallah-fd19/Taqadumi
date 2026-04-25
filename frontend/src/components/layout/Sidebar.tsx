@@ -2,6 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Dumbbell,
+  ListChecks,
   Apple,
   Users,
   Bell,
@@ -13,6 +14,7 @@ import { useAuthStore } from '../../stores/authStore';
 const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/workouts', icon: Dumbbell, label: 'Workouts' },
+  { to: '/exercises', icon: ListChecks, label: 'Exercises' },
   { to: '/nutrition', icon: Apple, label: 'Nutrition', soon: true },
   { to: '/feed', icon: Users, label: 'Feed', soon: true },
   { to: '/notifications', icon: Bell, label: 'Notifications', soon: true },
