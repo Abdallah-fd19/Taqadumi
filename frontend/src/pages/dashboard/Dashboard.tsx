@@ -1,7 +1,9 @@
 import { Dumbbell, Flame, Trophy, TrendingUp, ChevronRight, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { PieChart, Pie, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAuthStore } from '../../stores/authStore';
 import MuscleHeatmap from '../../components/ui/MuscleHeatmap';
+
 
 const muscleActivity = [
   { id: 'front-deltoids' as const, label: 'Shoulders', daysAgo: 0 },
@@ -17,9 +19,10 @@ const muscleActivity = [
 
 function greeting() {
   const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+
+  if (h > 0 && h < 12) return 'Good morning';
+  if (h >= 12 && h < 17) return 'Good afternoon';
+  return 'Good evening'
 }
 
 function StatCard({
@@ -53,35 +56,6 @@ function StatCard({
   );
 }
 
-function MacroBar({
-  label,
-  current,
-  goal,
-  color,
-}: {
-  label: string;
-  current: number;
-  goal: number;
-  color: string;
-}) {
-  const pct = Math.min((current / goal) * 100, 100);
-  return (
-    <div>
-      <div className="flex justify-between text-xs mb-1.5">
-        <span className="text-zinc-400 font-medium">{label}</span>
-        <span className="text-zinc-500">
-          {current}g <span className="text-zinc-700">/</span> {goal}g
-        </span>
-      </div>
-      <div className="h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-        <div
-          className={`h-full rounded-full transition-all ${color}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    </div>
-  );
-}
 
 interface WorkoutSessionSummary {
   id: string;
@@ -147,6 +121,32 @@ const nutritionGoal: NutritionGoal = {
   fat_g: 80,
 };
 
+const macroData = [
+  { name: 'Protein', grams: todayLog.total_protein_g, goal: nutritionGoal.protein_g, value: todayLog.total_protein_g * 4, fill: '#3b82f6' },
+  { name: 'Carbs',   grams: todayLog.total_carbs_g,   goal: nutritionGoal.carbs_g,   value: todayLog.total_carbs_g * 4,   fill: '#eab308' },
+  { name: 'Fat',     grams: todayLog.total_fat_g,      goal: nutritionGoal.fat_g,     value: todayLog.total_fat_g * 9,     fill: '#f97316' },
+];
+const caloriesRemaining = nutritionGoal.calories - todayLog.total_calories;
+
+const monday = (() => {
+  const d = new Date();
+  const day = d.getDay();
+  d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
+  d.setHours(0, 0, 0, 0);
+  return d;
+})();
+
+const sunday = new Date(monday);
+sunday.setDate(monday.getDate() + 7);
+
+const weekSessions = recentWorkouts.filter((w) => {
+  const d = new Date(w.started_at);
+  return d >= monday && d < sunday;
+});
+
+const weekVolume = 18420;
+const weekAvgDuration = 52;
+
 export default function Dashboard() {
   const user = useAuthStore((s) => s.user);
 
@@ -183,7 +183,7 @@ export default function Dashboard() {
         <StatCard icon={TrendingUp} label="Volume (7d)" value="18,420 kg" sub="+5% vs last week" />
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div className="grid lg:grid-cols-3 gap-4">
         {/* Recent Workouts */}
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
@@ -236,41 +236,52 @@ export default function Dashboard() {
               Log food <ChevronRight size={12} />
             </Link>
           </div>
-          <div className="px-4 py-4">
-            {/* Calorie ring */}
-            <div className="flex items-center gap-4 mb-5">
-              <div
-                className="relative w-20 h-20 shrink-0 rounded-full"
-                style={{ background: `conic-gradient(#f97316 ${Math.round((todayLog.total_calories / nutritionGoal.calories) * 360)}deg, #27272a 0deg)` }}
-              >
-                <div className="absolute inset-1.75 rounded-full bg-zinc-900 flex flex-col items-center justify-center">
-                  <span className="text-base font-bold text-white leading-none">{todayLog.total_calories.toLocaleString()}</span>
-                  <span className="text-[10px] text-zinc-500">/ {nutritionGoal.calories.toLocaleString()}</span>
-                </div>
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-white">{todayLog.total_calories.toLocaleString()} kcal</p>
-                <p className="text-xs text-zinc-500">{(nutritionGoal.calories - todayLog.total_calories).toLocaleString()} kcal remaining</p>
-                <div className="flex gap-3 mt-2">
-                  {[
-                    { label: 'P', value: `${todayLog.total_protein_g}g`, color: 'text-blue-400' },
-                    { label: 'C', value: `${todayLog.total_carbs_g}g`,   color: 'text-yellow-400' },
-                    { label: 'F', value: `${todayLog.total_fat_g}g`,     color: 'text-red-400' },
-                  ].map(({ label, value, color }) => (
-                    <div key={label} className="text-center">
-                      <p className={`text-xs font-bold ${color}`}>{value}</p>
-                      <p className="text-[10px] text-zinc-600">{label}</p>
-                    </div>
-                  ))}
-                </div>
+          <div className="px-4 py-4 space-y-4">
+            {/* Donut chart */}
+            <div className="relative">
+              <ResponsiveContainer width="100%" height={180}>
+                <PieChart>
+                  <Pie
+                    data={macroData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={55}
+                    outerRadius={75}
+                    paddingAngle={3}
+                    dataKey="value"
+                    strokeWidth={0}
+                    startAngle={90}
+                    endAngle={-270}
+                  />
+                  <Tooltip
+                    formatter={(value, name) => [`${Math.round(Number(value))} kcal`, String(name)]}
+                    contentStyle={{ background: '#18181b', border: '1px solid #3f3f46', borderRadius: 8, fontSize: 12 }}
+                    itemStyle={{ color: '#a1a1aa' }}
+                    cursor={false}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <p className="text-2xl font-bold text-white tabular-nums">{todayLog.total_calories.toLocaleString()}</p>
+                <p className="text-[11px] text-zinc-500">of {nutritionGoal.calories.toLocaleString()} kcal</p>
+                <p className={`text-[10px] mt-0.5 ${caloriesRemaining > 0 ? 'text-zinc-600' : 'text-red-400'}`}>
+                  {caloriesRemaining > 0 ? `${caloriesRemaining.toLocaleString()} remaining` : 'Goal reached'}
+                </p>
               </div>
             </div>
 
-            {/* Macro bars */}
-            <div className="space-y-3">
-              <MacroBar label="Protein" current={todayLog.total_protein_g} goal={nutritionGoal.protein_g} color="bg-blue-500" />
-              <MacroBar label="Carbs"   current={todayLog.total_carbs_g}   goal={nutritionGoal.carbs_g}   color="bg-yellow-500" />
-              <MacroBar label="Fat"     current={todayLog.total_fat_g}     goal={nutritionGoal.fat_g}     color="bg-red-500" />
+            {/* Macro cards */}
+            <div className="grid grid-cols-3 gap-2">
+              {macroData.map(({ name, grams, goal, fill }) => (
+                <div key={name} className="bg-zinc-800/60 rounded-lg px-2.5 py-2.5">
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: fill }} />
+                    <span className="text-[11px] text-zinc-500 font-medium">{name}</span>
+                  </div>
+                  <p className="text-sm font-bold text-white tabular-nums">{grams}g</p>
+                  <p className="text-[10px] text-zinc-600">/ {goal}g</p>
+                </div>
+              ))}
             </div>
           </div>
           <div className="px-4 pb-4">
@@ -283,6 +294,46 @@ export default function Dashboard() {
             </Link>
           </div>
         </div>
+
+          {/* This week */}
+          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+            <h2 className="text-sm font-semibold text-white mb-4">This week</h2>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div>
+                <p className="text-xl font-bold text-white animate-pop-in">{weekSessions.length}</p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">sessions</p>
+              </div>
+              <div>
+                <p className="text-xl font-bold text-white animate-pop-in" style={{ animationDelay: '80ms' }}>
+                  {weekVolume >= 1000 ? `${(weekVolume / 1000).toFixed(1)}k` : weekVolume}
+                </p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">kg volume</p>
+              </div>
+              <div>
+                <p className="text-xl font-bold text-white animate-pop-in" style={{ animationDelay: '160ms' }}>{weekAvgDuration}</p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">avg min</p>
+              </div>
+            </div>
+
+            {/* Day dots */}
+            <div className="mt-4 pt-4 border-t border-zinc-800">
+              <p className="text-[11px] text-zinc-600 mb-2">Mon – Sun</p>
+              <div className="flex gap-1.5">
+                {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => {
+                  const d = new Date(monday);
+                  d.setDate(monday.getDate() + i);
+                  const dayStr = d.toISOString().slice(0, 10);
+                  const hasSession = recentWorkouts.some((w) => w.started_at.slice(0, 10) === dayStr);
+                  return (
+                    <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                      <div className={`w-full aspect-square rounded-md ${hasSession ? 'bg-orange-500' : 'bg-zinc-800'}`} />
+                      <span className="text-[10px] text-zinc-600">{day}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
       </div>
 
       {/* Muscle heatmap */}

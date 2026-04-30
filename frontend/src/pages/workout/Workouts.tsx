@@ -129,31 +129,6 @@ export default function Workout() {
     return true;
   });
 
-  // Right panel: this-week stats
-  const cutoff7 = new Date();
-  cutoff7.setDate(cutoff7.getDate() - 7);
-  const weekSessions = workouts.filter((w: WorkoutSession) => new Date(w.started_at) >= cutoff7);
-  const weekVolume = weekSessions.reduce((s: number, w: WorkoutSession) => s + w.total_volume_kg, 0);
-  const weekAvgDuration =
-    weekSessions.length > 0
-      ? Math.round(
-          weekSessions.reduce((s: number, w: WorkoutSession) => {
-            if (!w.ended_at) return s;
-            return s + (new Date(w.ended_at).getTime() - new Date(w.started_at).getTime()) / 60000;
-          }, 0) / weekSessions.length,
-        )
-      : 0;
-
-  // Right panel: muscle breakdown across all sessions
-  const muscleCounts = workouts.reduce<Record<string, number>>((acc, w: WorkoutSession) => {
-    w.session_exercises.forEach((se) => {
-      acc[se.exercise.muscle_group] = (acc[se.exercise.muscle_group] ?? 0) + 1;
-    });
-    return acc;
-  }, {});
-  const muscleBreakdown = Object.entries(muscleCounts).sort((a, b) => b[1] - a[1]) as [string, number][];
-  const maxCount = muscleBreakdown[0]?.[1] ?? 1;
-
   // Stats row
   const now = new Date();
   const monthSessions = workouts.filter((w)=>{
@@ -166,15 +141,6 @@ export default function Workout() {
   const monthVolumeLabel = monthVolume >= 1000
     ? `${(monthVolume / 1000).toFixed(1)}k kg`
     : `${Math.round(monthVolume)} kg`;
-
-  // Day dots: compute Mon of current week dynamically
-  const todayMs = Date.now();
-  const todayDate = new Date(todayMs);
-  const dayOfWeek = todayDate.getDay(); // 0=Sun
-  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  const monday = new Date(todayDate);
-  monday.setDate(todayDate.getDate() + mondayOffset);
-
 
   return (
     <div className="px-4 py-6 max-w-7xl">
@@ -323,70 +289,6 @@ export default function Workout() {
 
         {/* ── Right panel ── */}
         <div className="space-y-4">
-          {/* This week */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-            <h2 className="text-sm font-semibold text-white mb-4">This week</h2>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div>
-                <p className="text-xl font-bold text-white animate-pop-in">{weekSessions.length}</p>
-                <p className="text-[11px] text-zinc-500 mt-0.5">sessions</p>
-              </div>
-              <div>
-                <p className="text-xl font-bold text-white animate-pop-in" style={{ animationDelay: '80ms' }}>
-                  {weekVolume >= 1000 ? `${(weekVolume / 1000).toFixed(1)}k` : weekVolume}
-                </p>
-                <p className="text-[11px] text-zinc-500 mt-0.5">kg volume</p>
-              </div>
-              <div>
-                <p className="text-xl font-bold text-white animate-pop-in" style={{ animationDelay: '160ms' }}>{weekAvgDuration}</p>
-                <p className="text-[11px] text-zinc-500 mt-0.5">avg min</p>
-              </div>
-            </div>
-
-            {/* Day dots */}
-            <div className="mt-4 pt-4 border-t border-zinc-800">
-              <p className="text-[11px] text-zinc-600 mb-2">Mon – Sun</p>
-              <div className="flex gap-1.5">
-                {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => {
-                  const d = new Date(monday);
-                  d.setDate(monday.getDate() + i);
-                  const dayStr = d.toISOString().slice(0, 10);
-                  const hasSession = workouts.some((w: WorkoutSession) => w.started_at.slice(0, 10) === dayStr);
-                  return (
-                    <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                      <div className={`w-full aspect-square rounded-md ${hasSession ? 'bg-orange-500' : 'bg-zinc-800'}`} />
-                      <span className="text-[10px] text-zinc-600">{day}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Muscle focus */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-            <h2 className="text-sm font-semibold text-white mb-4">Muscle focus</h2>
-            <div className="space-y-3">
-              {muscleBreakdown.map(([group, count], i) => (
-                <div key={group}>
-                  <div className="flex justify-between items-center mb-1.5">
-                    <span className="text-xs text-zinc-400 capitalize">{group}</span>
-                    <span className="text-xs text-zinc-600">{count} {count === 1 ? 'exercise' : 'exercises'}</span>
-                  </div>
-                  <div className="h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full animate-bar-fill ${MUSCLE_COLORS[group as Exercise['muscle_group']] ?? 'bg-zinc-600'}`}
-                      style={{
-                        '--bar-width': `${(count / maxCount) * 100}%`,
-                        animationDelay: `${i * 80}ms`,
-                      } as React.CSSProperties}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
           {/* Quick actions */}
           {templates.length > 0 && (
             <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
