@@ -88,7 +88,9 @@ class WorkoutTemplateExerciseSerializer(serializers.ModelSerializer):
 
 
 class WorkoutTemplateSerializer(serializers.ModelSerializer):
+    template_exercises = WorkoutTemplateExerciseSerializer(many=True, read_only=True)
+
     class Meta:
         model = WorkoutTemplate
-        fields = ['id', 'name', 'description', 'is_public', 'created_at', 'updated_at']
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        fields = ['id', 'name', 'description', 'is_public', 'template_exercises', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'template_exercises', 'created_at', 'updated_at']
