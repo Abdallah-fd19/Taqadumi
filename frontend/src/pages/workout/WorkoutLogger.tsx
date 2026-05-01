@@ -1,16 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Plus, Check, Trash2, Dumbbell, X, Search } from 'lucide-react';
 import {
   createSession,
   updateSession,
   fetchExercises,
+  fetchTemplate,
   addSessionExercise,
   removeSessionExercise,
   addSet,
   deleteSet,
 } from '../../api/workouts';
-import type { Exercise, WorkoutSet } from '../../api/workouts';
+import type { Exercise, WorkoutSet, TemplateExercise } from '../../api/workouts';
 import { useAuthStore } from '../../stores/authStore';
 
 function formatElapsed(s: number): string {
@@ -45,12 +46,14 @@ interface PendingSet {
 
 export default function WorkoutLogger() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const accessToken = useAuthStore((s) => s.accessToken);
 
   const [phase, setPhase] = useState<'setup' | 'active'>('setup');
   const [sessionName, setSessionName] = useState('');
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [templateExercises, setTemplateExercises] = useState<TemplateExercise[]>([]);
 
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [exercises, setExercises] = useState<ActiveExercise[]>([]);
@@ -74,6 +77,18 @@ export default function WorkoutLogger() {
     };
   }, [phase]);
 
+  useEffect(() => {
+    const templateId = searchParams.get('template');
+    if (!accessToken || !templateId) return;
+    (async () => {
+      try {
+        const tmpl = await fetchTemplate(accessToken, templateId);
+        setSessionName(tmpl.name);
+        setTemplateExercises(tmpl.template_exercises.slice().sort((a, b) => a.order - b.order));
+      } catch { /* non-critical — user can still name session manually */ }
+    })();
+  }, [accessToken, searchParams]);
+
   async function handleStart() {
     if (!accessToken) return;
     setStarting(true);
@@ -84,12 +99,25 @@ export default function WorkoutLogger() {
         started_at: new Date().toISOString(),
       });
       setSessionId(session.id);
+
+      const [_, addedExercises] = await Promise.all([
+        fetchExercises(accessToken).then(setAllExercises).catch(() => {}),
+        (async () => {
+          const added: ActiveExercise[] = [];
+          for (const te of templateExercises) {
+            try {
+              const se = await addSessionExercise(accessToken, session.id, {
+                exercise_id: te.exercise.id,
+                order: te.order,
+              });
+              added.push({ seId: se.id, exercise: se.exercise, sets: se.sets });
+            } catch { /* skip failed exercises */ }
+          }
+          return added;
+        })(),
+      ]);
+      setExercises(addedExercises);
       setPhase('active');
-      (async () => {
-        try {
-          setAllExercises(await fetchExercises(accessToken));
-        } catch { /* non-critical */ }
-      })();
     } catch (err) {
       setError(err);
     } finally {

@@ -87,6 +87,7 @@ export interface WorkoutTemplate {
   name: string;
   description: string | null;
   is_public: boolean;
+  template_exercises: TemplateExercise[];
   created_at: string;
   updated_at: string;
 }
