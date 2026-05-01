@@ -92,7 +92,7 @@ class Set(models.Model):
     reps = models.PositiveSmallIntegerField(null=True, blank=True)
     duration_seconds = models.PositiveIntegerField(null=True, blank=True)
     distance_meters = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
-    rpe = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
+    rir = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
     is_completed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 

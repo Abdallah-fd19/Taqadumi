@@ -14,7 +14,7 @@ class SetSerializer(serializers.ModelSerializer):
         model = Set
         fields = [
             'id', 'set_number', 'set_type', 'weight_kg', 'reps',
-            'duration_seconds', 'distance_meters', 'rpe', 'is_completed', 'created_at'
+            'duration_seconds', 'distance_meters', 'rir', 'is_completed', 'created_at'
         ]
         read_only_fields = ['id', 'created_at']
 
