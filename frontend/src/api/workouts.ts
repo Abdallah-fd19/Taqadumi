@@ -21,7 +21,7 @@ export interface WorkoutSet {
   reps: number | null;
   duration_seconds: number | null;
   distance_meters: string | null;
-  rpe: string | null;
+  rir: string | null;
   is_completed: boolean;
   created_at: string;
 }
@@ -238,7 +238,7 @@ export async function addSet(
     reps?: number;
     duration_seconds?: number;
     distance_meters?: number;
-    rpe?: number;
+    rir?: number;
     is_completed?: boolean;
   },
 ): Promise<WorkoutSet> {

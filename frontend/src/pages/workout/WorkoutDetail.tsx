@@ -194,7 +194,7 @@ export default function WorkoutDetail() {
                       <span className="w-16 text-[10px] text-zinc-600">Type</span>
                       <span className="flex-1 text-[10px] text-zinc-600">kg</span>
                       <span className="flex-1 text-[10px] text-zinc-600">Reps</span>
-                      <span className="w-12 text-[10px] text-zinc-600 text-right">RPE</span>
+                      <span className="w-12 text-[10px] text-zinc-600 text-right">RIR</span>
                     </div>
                     {se.sets.map((s) => (
                       <div
@@ -205,7 +205,7 @@ export default function WorkoutDetail() {
                         <span className="w-16 text-xs text-zinc-500">{SET_TYPE_LABEL[s.set_type] ?? s.set_type}</span>
                         <span className="flex-1 text-xs text-white tabular-nums">{s.weight_kg ?? '—'}</span>
                         <span className="flex-1 text-xs text-white tabular-nums">{s.reps ?? '—'}</span>
-                        <span className="w-12 text-xs text-zinc-500 tabular-nums text-right">{s.rpe ?? '—'}</span>
+                        <span className="w-12 text-xs text-zinc-500 tabular-nums text-right">{s.rir ?? '—'}</span>
                       </div>
                     ))}
                   </>
