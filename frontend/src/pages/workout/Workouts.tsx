@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Flame, Search, Trash2 } from 'lucide-react';
+import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Flame, Search, Trash2, LayoutTemplate } from 'lucide-react';
 import { fetchSessions, deleteSession, fetchTemplates } from '../../api/workouts';
 import type { WorkoutSession, WorkoutTemplate, Exercise } from '../../api/workouts';
 import { useAuthStore } from '../../stores/authStore';
@@ -289,29 +289,34 @@ export default function Workout() {
 
         {/* ── Right panel ── */}
         <div className="space-y-4">
-          {/* Quick actions */}
-          {templates.length > 0 && (
-            <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-              <h2 className="text-sm font-semibold text-white mb-3">Quick start</h2>
-              <div className="space-y-2">
-                {templates.map((t) => (
-                  <Link
-                    key={t.id}
-                    to={`/workouts/new?template=${t.id}`}
-                    className="flex items-center justify-between w-full px-3 py-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-colors group"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-6 h-6 rounded bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
-                        <Dumbbell size={12} />
-                      </div>
-                      <span className="text-sm text-zinc-300 group-hover:text-white transition-colors">{t.name}</span>
+          {/* Quick start */}
+          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+            <h2 className="text-sm font-semibold text-white mb-3">Quick start</h2>
+            <div className="space-y-2">
+              {templates.map((t) => (
+                <Link
+                  key={t.id}
+                  to={`/workouts/new?template=${t.id}`}
+                  className="flex items-center justify-between w-full px-3 py-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-colors group"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-6 h-6 rounded bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
+                      <Dumbbell size={12} />
                     </div>
-                    <Plus size={14} className="text-zinc-600 group-hover:text-orange-500 transition-colors" />
-                  </Link>
-                ))}
-              </div>
+                    <span className="text-sm text-zinc-300 group-hover:text-white transition-colors">{t.name}</span>
+                  </div>
+                  <Plus size={14} className="text-zinc-600 group-hover:text-orange-500 transition-colors" />
+                </Link>
+              ))}
+              <Link
+                to="/workouts/templates/new"
+                className="flex items-center justify-center gap-2 w-full px-3 py-2.5 rounded-lg border border-dashed border-zinc-700 hover:border-orange-500/50 hover:bg-orange-500/5 text-zinc-500 hover:text-orange-500 text-sm transition-colors"
+              >
+                <LayoutTemplate size={13} />
+                New template
+              </Link>
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>
