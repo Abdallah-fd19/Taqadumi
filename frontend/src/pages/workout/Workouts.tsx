@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Flame, Search, Trash2, LayoutTemplate } from 'lucide-react';
-import { fetchSessions, deleteSession, fetchTemplates } from '../../api/workouts';
+import { fetchSessions, deleteSession, fetchTemplates, deleteTemplate } from '../../api/workouts';
 import type { WorkoutSession, WorkoutTemplate, Exercise } from '../../api/workouts';
 import { useAuthStore } from '../../stores/authStore';
+import { useToast } from '../../components/ui/Toast';
+import { useConfirmDialog, ConfirmDialog } from '../../components/ui/ConfirmDialog';
 
 function formatApiError(err: unknown): string {
   if (err && typeof err === 'object') {
@@ -80,8 +82,13 @@ export default function Workout() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const { dialog, openDialog, closeDialog } = useConfirmDialog();
+  const { showToast } = useToast();
+
   const accessToken = useAuthStore((s) => s.accessToken);
 
+ 
   useEffect(() => {
     if (!accessToken) return;
     (async () => {
@@ -100,18 +107,37 @@ export default function Workout() {
     })();
   }, [accessToken]);
 
-  async function handleDelete(e: React.MouseEvent, sessionId: string) {
+  function handleDelete(e: React.MouseEvent, sessionId: string) {
     e.preventDefault();
-    if (!accessToken) return;
-    setDeletingId(sessionId);
-    try {
-      await deleteSession(accessToken, sessionId);
-      setWorkouts((prev) => prev.filter((w) => w.id !== sessionId));
-    } catch (err) {
-      setError(err);
-    } finally {
-      setDeletingId(null);
-    }
+    openDialog('Delete workout', 'This workout and all its sets will be permanently removed.', async () => {
+      if (!accessToken) return;
+      setDeletingId(sessionId);
+      try {
+        await deleteSession(accessToken, sessionId);
+        setWorkouts((prev) => prev.filter((w) => w.id !== sessionId));
+        showToast('Workout deleted');
+      } catch (err) {
+        setError(err);
+      } finally {
+        setDeletingId(null);
+      }
+    });
+  }
+
+  function handleDeleteTemplate(templateId: string) {
+    openDialog('Delete template', 'This template will be permanently removed.', async () => {
+      if (!accessToken) return;
+      setDeletingId(templateId);
+      try {
+        await deleteTemplate(accessToken, templateId);
+        setTemplates((prev) => prev.filter((t) => t.id !== templateId));
+        showToast('Template deleted');
+      } catch (err) {
+        setError(err);
+      } finally {
+        setDeletingId(null);
+      }
+    });
   }
 
   const filtered = workouts.filter((w: WorkoutSession) => {
@@ -294,19 +320,27 @@ export default function Workout() {
             <h2 className="text-sm font-semibold text-white mb-3">Quick start</h2>
             <div className="space-y-2">
               {templates.map((t) => (
-                <Link
-                  key={t.id}
-                  to={`/workouts/new?template=${t.id}`}
-                  className="flex items-center justify-between w-full px-3 py-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-colors group"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-6 h-6 rounded bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
-                      <Dumbbell size={12} />
+                <div key={t.id} className="flex items-center gap-1">
+                  <Link
+                    to={`/workouts/new?template=${t.id}`}
+                    className="flex items-center justify-between flex-1 px-3 py-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-colors group"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-6 h-6 rounded bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
+                        <Dumbbell size={12} />
+                      </div>
+                      <span className="text-sm text-zinc-300 group-hover:text-white transition-colors">{t.name}</span>
                     </div>
-                    <span className="text-sm text-zinc-300 group-hover:text-white transition-colors">{t.name}</span>
-                  </div>
-                  <Plus size={14} className="text-zinc-600 group-hover:text-orange-500 transition-colors" />
-                </Link>
+                    <Plus size={14} className="text-zinc-600 group-hover:text-orange-500 transition-colors" />
+                  </Link>
+                  <button
+                    onClick={() => handleDeleteTemplate(t.id)}
+                    disabled={deletingId === t.id}
+                    className="p-1.5 rounded-md text-zinc-600 hover:text-red-400 hover:bg-red-400/10 disabled:opacity-40 transition-colors"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
               ))}
               <Link
                 to="/workouts/templates/new"
@@ -319,6 +353,11 @@ export default function Workout() {
           </div>
         </div>
       </div>
+      
+
+      <ConfirmDialog dialog={dialog} onClose={closeDialog} />
+
+
     </div>
   );
 }
