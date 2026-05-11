@@ -1,9 +1,13 @@
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Dumbbell, Flame, Trophy, TrendingUp, ChevronRight, Plus } from 'lucide-react';
+import { CircleCheckBig } from '../../components/animate-ui/icons/circle-check-big';
 import { Link } from 'react-router-dom';
-import { PieChart, Pie, Tooltip, ResponsiveContainer } from 'recharts';
+import { type DayButton } from 'react-day-picker';
 import { useAuthStore } from '../../stores/authStore';
 import MuscleHeatmap from '../../components/ui/MuscleHeatmap';
-
+import { Calendar } from '../../components/ui/calendar';
+import { cn } from '../../lib/utils';
+import { fetchSessions, type WorkoutSession } from '../../api/workouts';
 
 const muscleActivity = [
   { id: 'front-deltoids' as const, label: 'Shoulders', daysAgo: 0 },
@@ -19,10 +23,9 @@ const muscleActivity = [
 
 function greeting() {
   const h = new Date().getHours();
-
   if (h > 0 && h < 12) return 'Good morning';
   if (h >= 12 && h < 17) return 'Good afternoon';
-  return 'Good evening'
+  return 'Good evening';
 }
 
 function StatCard({
@@ -56,32 +59,6 @@ function StatCard({
   );
 }
 
-
-interface WorkoutSessionSummary {
-  id: string;
-  name: string;
-  started_at: string;
-  ended_at: string | null;
-  total_sets: number;
-}
-
-interface NutritionLogSummary {
-  id: string;
-  date: string;           // YYYY-MM-DD
-  total_calories: number; // computed from entries by serializer
-  total_protein_g: number;
-  total_carbs_g: number;
-  total_fat_g: number;
-}
-
-interface NutritionGoal {
-  id: string;
-  calories: number;
-  protein_g: number;
-  carbs_g: number;
-  fat_g: number;
-}
-
 function durationMin(startedAt: string, endedAt: string | null): string {
   if (!endedAt) return 'In progress';
   const mins = Math.round(
@@ -98,60 +75,134 @@ function relativeDate(isoString: string): string {
   return `${diffDays} days ago`;
 }
 
-const recentWorkouts: WorkoutSessionSummary[] = [
-  { id: 'a0000001-0000-0000-0000-000000000000', name: 'Push Day A', started_at: '2026-04-19T07:30:00Z', ended_at: '2026-04-19T08:22:00Z', total_sets: 18 },
-  { id: 'a0000002-0000-0000-0000-000000000000', name: 'Pull Day B', started_at: '2026-04-18T18:00:00Z', ended_at: '2026-04-18T18:45:00Z', total_sets: 16 },
-  { id: 'a0000003-0000-0000-0000-000000000000', name: 'Leg Day',    started_at: '2026-04-16T17:00:00Z', ended_at: '2026-04-16T18:00:00Z', total_sets: 20 },
-];
-
-const todayLog: NutritionLogSummary = {
-  id: 'c0000001-0000-0000-0000-000000000000',
-  date: '2026-04-20',
-  total_calories: 1487,
-  total_protein_g: 142,
-  total_carbs_g: 98,
-  total_fat_g: 52,
-};
-
-const nutritionGoal: NutritionGoal = {
-  id: 'd0000001-0000-0000-0000-000000000000',
-  calories: 2400,
-  protein_g: 180,
-  carbs_g: 240,
-  fat_g: 80,
-};
-
-const macroData = [
-  { name: 'Protein', grams: todayLog.total_protein_g, goal: nutritionGoal.protein_g, value: todayLog.total_protein_g * 4, fill: '#3b82f6' },
-  { name: 'Carbs',   grams: todayLog.total_carbs_g,   goal: nutritionGoal.carbs_g,   value: todayLog.total_carbs_g * 4,   fill: '#eab308' },
-  { name: 'Fat',     grams: todayLog.total_fat_g,      goal: nutritionGoal.fat_g,     value: todayLog.total_fat_g * 9,     fill: '#f97316' },
-];
-const caloriesRemaining = nutritionGoal.calories - todayLog.total_calories;
-
-const monday = (() => {
+function getMonday() {
   const d = new Date();
   const day = d.getDay();
   d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
   d.setHours(0, 0, 0, 0);
   return d;
-})();
+}
 
-const sunday = new Date(monday);
-sunday.setDate(monday.getDate() + 7);
+function makeWorkoutDayButton(workoutDates: Set<string>) {
+  return function WorkoutDayButton({
+    day,
+    modifiers,
+    className,
+    children,
+    ...props
+  }: React.ComponentProps<typeof DayButton>) {
+    const ref = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+      if (modifiers.focused) ref.current?.focus();
+    }, [modifiers.focused]);
 
-const weekSessions = recentWorkouts.filter((w) => {
-  const d = new Date(w.started_at);
-  return d >= monday && d < sunday;
-});
+    const d = day.date;
+    const localStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const hasWorkout = workoutDates.has(localStr);
 
-const weekVolume = 18420;
-const weekAvgDuration = 52;
+    return (
+      <button
+        ref={ref}
+        data-day={day.date.toLocaleDateString()}
+        data-selected-single={
+          modifiers.selected &&
+          !modifiers.range_start &&
+          !modifiers.range_end &&
+          !modifiers.range_middle
+        }
+        data-range-start={modifiers.range_start}
+        data-range-end={modifiers.range_end}
+        data-range-middle={modifiers.range_middle}
+        className={cn(
+          'flex aspect-square h-auto w-full min-w-[--cell-size] items-center justify-center rounded-md text-sm font-normal transition-colors',
+          'hover:bg-zinc-700 text-white',
+          hasWorkout && 'border-b-2 border-green-500 rounded-none',
+          !hasWorkout && 'data-[selected-single=true]:bg-orange-500',
+          className
+        )}
+        {...props}
+      >
+        {hasWorkout ? <CircleCheckBig animateOnHover size={14} className="text-green-500" /> : children}
+      </button>
+    );
+  };
+}
 
 export default function Dashboard() {
   const user = useAuthStore((s) => s.user);
+  const accessToken = useAuthStore((s) => s.accessToken);
+
+  const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [viewMonthly, setViewMonthly] = useState(false);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    (async () => {
+      try {
+        const data = await fetchSessions(accessToken);
+        setSessions(data);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [accessToken]);
+
+  const monday = useMemo(getMonday, []);
+  const nextMonday = useMemo(() => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + 7);
+    return d;
+  }, [monday]);
+
+  const recentWorkouts = useMemo(
+    () => sessions.slice().sort((a, b) =>
+      new Date(b.started_at).getTime() - new Date(a.started_at).getTime()
+    ).slice(0, 3),
+    [sessions]
+  );
+
+  const weekSessions = useMemo(
+    () => sessions.filter((w) => {
+      const d = new Date(w.started_at);
+      return d >= monday && d < nextMonday;
+    }),
+    [sessions, monday, nextMonday]
+  );
+
+  const weekVolume = useMemo(
+    () => weekSessions.reduce((sum, w) => sum + w.total_volume_kg, 0),
+    [weekSessions]
+  );
+
+  const weekAvgDuration = useMemo(() => {
+    const finished = weekSessions.filter((w) => w.ended_at);
+    if (!finished.length) return 0;
+    const total = finished.reduce(
+      (sum, w) =>
+        sum + (new Date(w.ended_at!).getTime() - new Date(w.started_at).getTime()) / 60000,
+      0
+    );
+    return Math.round(total / finished.length);
+  }, [weekSessions]);
+
+  const workoutDateStrings = useMemo(
+    () => new Set(sessions.map((w) => {
+      const d = new Date(w.started_at);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })),
+    [sessions]
+  );
+
+  const WorkoutDayButton = useMemo(
+    () => makeWorkoutDayButton(workoutDateStrings),
+    [workoutDateStrings]
+  );
 
   return (
-    <div className="px-4 lg:px-4 py-6 max-w-6xl">
+    <div className="px-4 lg:px-4 py-6 ">
       {/* Header */}
       <div className="mb-6 flex items-start justify-between">
         <div>
@@ -177,13 +228,13 @@ export default function Dashboard() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        <StatCard icon={Dumbbell} label="Total workouts" value="24" sub="this month" accent />
-        <StatCard icon={Flame} label="Current streak" value="6 days" sub="personal best: 14" accent />
-        <StatCard icon={Trophy} label="PRs this month" value="3" sub="+1 from last month" />
-        <StatCard icon={TrendingUp} label="Volume (7d)" value="18,420 kg" sub="+5% vs last week" />
+        <StatCard icon={Dumbbell} label="Total workouts" value={String(sessions.length)} sub="all time" accent />
+        <StatCard icon={Flame} label="This week" value={String(weekSessions.length)} sub="sessions" accent />
+        <StatCard icon={Trophy} label="Week volume" value={weekVolume >= 1000 ? `${(weekVolume / 1000).toFixed(1)}k kg` : `${weekVolume} kg`} />
+        <StatCard icon={TrendingUp} label="Avg duration" value={weekAvgDuration ? `${weekAvgDuration} min` : '—'} sub="this week" />
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-4">
+      <div className="grid lg:grid-cols-2 gap-4">
         {/* Recent Workouts */}
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
@@ -196,23 +247,29 @@ export default function Dashboard() {
             </Link>
           </div>
           <div className="divide-y divide-zinc-800">
-            {recentWorkouts.map((w) => (
-              <Link
-                key={w.id}
-                to={`/workouts/${w.id}`}
-                className="flex items-center justify-between px-4 py-3 hover:bg-zinc-800/50 transition-colors group"
-              >
-                <div>
-                  <p className="text-sm font-medium text-white group-hover:text-orange-400 transition-colors">
-                    {w.name}
-                  </p>
-                  <p className="text-xs text-zinc-500 mt-0.5">
-                    {relativeDate(w.started_at)} · {w.total_sets} sets · {durationMin(w.started_at, w.ended_at)}
-                  </p>
-                </div>
-                <ChevronRight size={14} className="text-zinc-700 group-hover:text-zinc-400 transition-colors" />
-              </Link>
-            ))}
+            {loading ? (
+              <p className="px-4 py-6 text-sm text-zinc-500 text-center">Loading…</p>
+            ) : recentWorkouts.length === 0 ? (
+              <p className="px-4 py-6 text-sm text-zinc-500 text-center">No workouts yet</p>
+            ) : (
+              recentWorkouts.map((w) => (
+                <Link
+                  key={w.id}
+                  to={`/workouts/${w.id}`}
+                  className="flex items-center justify-between px-4 py-3 hover:bg-zinc-800/50 transition-colors group"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-white group-hover:text-orange-400 transition-colors">
+                      {w.name}
+                    </p>
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                      {relativeDate(w.started_at)} · {w.total_sets} sets · {durationMin(w.started_at, w.ended_at)}
+                    </p>
+                  </div>
+                  <ChevronRight size={14} className="text-zinc-700 group-hover:text-zinc-400 transition-colors" />
+                </Link>
+              ))
+            )}
           </div>
           <div className="px-4 py-3 border-t border-zinc-800">
             <Link
@@ -225,115 +282,75 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Today's Nutrition */}
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-            <h2 className="text-sm font-semibold text-white">Today's nutrition</h2>
-            <Link
-              to="/nutrition"
-              className="text-xs text-orange-500 hover:text-orange-400 transition-colors flex items-center gap-0.5"
+        {/* This week / Monthly */}
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-white">
+              {viewMonthly ? 'Monthly view' : 'This week'}
+            </h2>
+            <button
+              onClick={() => setViewMonthly((prev) => !prev)}
+              className="text-xs text-orange-500 hover:text-orange-400 transition-colors cursor-pointer"
             >
-              Log food <ChevronRight size={12} />
-            </Link>
+              {viewMonthly ? 'This week' : 'Monthly'}
+            </button>
           </div>
-          <div className="px-4 py-4 space-y-4">
-            {/* Donut chart */}
-            <div className="relative">
-              <ResponsiveContainer width="100%" height={180}>
-                <PieChart>
-                  <Pie
-                    data={macroData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={55}
-                    outerRadius={75}
-                    paddingAngle={3}
-                    dataKey="value"
-                    strokeWidth={0}
-                    startAngle={90}
-                    endAngle={-270}
-                  />
-                  <Tooltip
-                    formatter={(value, name) => [`${Math.round(Number(value))} kcal`, String(name)]}
-                    contentStyle={{ background: '#18181b', border: '1px solid #3f3f46', borderRadius: 8, fontSize: 12 }}
-                    itemStyle={{ color: '#a1a1aa' }}
-                    cursor={false}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <p className="text-2xl font-bold text-white tabular-nums">{todayLog.total_calories.toLocaleString()}</p>
-                <p className="text-[11px] text-zinc-500">of {nutritionGoal.calories.toLocaleString()} kcal</p>
-                <p className={`text-[10px] mt-0.5 ${caloriesRemaining > 0 ? 'text-zinc-600' : 'text-red-400'}`}>
-                  {caloriesRemaining > 0 ? `${caloriesRemaining.toLocaleString()} remaining` : 'Goal reached'}
-                </p>
-              </div>
-            </div>
 
-            {/* Macro cards */}
-            <div className="grid grid-cols-3 gap-2">
-              {macroData.map(({ name, grams, goal, fill }) => (
-                <div key={name} className="bg-zinc-800/60 rounded-lg px-2.5 py-2.5">
-                  <div className="flex items-center gap-1.5 mb-1.5">
-                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: fill }} />
-                    <span className="text-[11px] text-zinc-500 font-medium">{name}</span>
-                  </div>
-                  <p className="text-sm font-bold text-white tabular-nums">{grams}g</p>
-                  <p className="text-[10px] text-zinc-600">/ {goal}g</p>
+          {viewMonthly ? (
+            <Calendar
+              mode="single"
+              className="mx-auto w-full [--cell-size:2.25rem] text-white overflow-y-scroll max-h-60.25 scrollbar-orange"
+              classNames={{
+                weekday: 'text-zinc-400 flex-1 select-none rounded-md text-[0.8rem] font-normal',
+                outside: 'text-zinc-600 aria-selected:text-zinc-600',
+                today: 'bg-zinc-700 rounded-md text-white',
+              }}
+              components={{ DayButton: WorkoutDayButton }}
+            />
+          ) : (
+            <>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div>
+                  <p className="text-xl font-bold text-white animate-pop-in">{weekSessions.length}</p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">sessions</p>
                 </div>
-              ))}
-            </div>
-          </div>
-          <div className="px-4 pb-4">
-            <Link
-              to="/nutrition"
-              className="flex items-center justify-center gap-2 w-full py-2 rounded-lg border border-dashed border-zinc-700 hover:border-orange-500/50 hover:bg-orange-500/5 text-zinc-500 hover:text-orange-500 text-sm transition-colors cursor-pointer"
-            >
-              <Plus size={14} />
-              Add meal
-            </Link>
-          </div>
+                <div>
+                  <p className="text-xl font-bold text-white animate-pop-in" style={{ animationDelay: '80ms' }}>
+                    {weekVolume >= 1000 ? `${(weekVolume / 1000).toFixed(1)}k` : weekVolume}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">kg volume</p>
+                </div>
+                <div>
+                  <p className="text-xl font-bold text-white animate-pop-in" style={{ animationDelay: '160ms' }}>
+                    {weekAvgDuration || '—'}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">avg min</p>
+                </div>
+              </div>
+
+              {/* Day dots */}
+              <div className="mt-4 pt-4 border-t border-zinc-800">
+                <p className="text-[11px] text-zinc-600 mb-2">Mon – Sun</p>
+                <div className="flex gap-1.5">
+                  {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => {
+                    const d = new Date(monday);
+                    d.setDate(monday.getDate() + i);
+                    const dayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    const hasSession = workoutDateStrings.has(dayStr);
+                    return (
+                      <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                        <div className={cn('w-full aspect-square flex items-center justify-center', hasSession ? 'border-b-2 border-green-500' : 'bg-zinc-800 rounded-md')}>
+                          {hasSession && <CircleCheckBig animateOnHover size={14} className="text-green-500" />}
+                        </div>
+                        <span className="text-[10px] text-zinc-600">{day}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
         </div>
-
-          {/* This week */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-            <h2 className="text-sm font-semibold text-white mb-4">This week</h2>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div>
-                <p className="text-xl font-bold text-white animate-pop-in">{weekSessions.length}</p>
-                <p className="text-[11px] text-zinc-500 mt-0.5">sessions</p>
-              </div>
-              <div>
-                <p className="text-xl font-bold text-white animate-pop-in" style={{ animationDelay: '80ms' }}>
-                  {weekVolume >= 1000 ? `${(weekVolume / 1000).toFixed(1)}k` : weekVolume}
-                </p>
-                <p className="text-[11px] text-zinc-500 mt-0.5">kg volume</p>
-              </div>
-              <div>
-                <p className="text-xl font-bold text-white animate-pop-in" style={{ animationDelay: '160ms' }}>{weekAvgDuration}</p>
-                <p className="text-[11px] text-zinc-500 mt-0.5">avg min</p>
-              </div>
-            </div>
-
-            {/* Day dots */}
-            <div className="mt-4 pt-4 border-t border-zinc-800">
-              <p className="text-[11px] text-zinc-600 mb-2">Mon – Sun</p>
-              <div className="flex gap-1.5">
-                {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => {
-                  const d = new Date(monday);
-                  d.setDate(monday.getDate() + i);
-                  const dayStr = d.toISOString().slice(0, 10);
-                  const hasSession = recentWorkouts.some((w) => w.started_at.slice(0, 10) === dayStr);
-                  return (
-                    <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                      <div className={`w-full aspect-square rounded-md ${hasSession ? 'bg-orange-500' : 'bg-zinc-800'}`} />
-                      <span className="text-[10px] text-zinc-600">{day}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
       </div>
 
       {/* Muscle heatmap */}

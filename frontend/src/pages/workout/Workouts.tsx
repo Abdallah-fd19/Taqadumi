@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Flame, Search, Trash2, LayoutTemplate } from 'lucide-react';
+import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Search, Trash2, LayoutTemplate } from 'lucide-react';
 import { fetchSessions, deleteSession, fetchTemplates, deleteTemplate } from '../../api/workouts';
 import type { WorkoutSession, WorkoutTemplate, Exercise } from '../../api/workouts';
 import { useAuthStore } from '../../stores/authStore';
@@ -26,29 +26,6 @@ function durationMin(startedAt: string, endedAt: string | null): string {
   return `${mins} min`;
 }
 
-function calcStreak(sessions: WorkoutSession[]): number {
-  const dates = new Set(sessions.map((w) => w.started_at.slice(0, 10)));
-  const d = new Date();
-  if (!dates.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 1);
-  let streak = 0;
-  while (dates.has(d.toISOString().slice(0, 10))) {
-    streak++;
-    d.setDate(d.getDate() - 1);
-  }
-  return streak;
-}
-
-function calcBestStreak(sessions: WorkoutSession[]): number {
-  const dates = [...new Set(sessions.map((w) => w.started_at.slice(0, 10)))].sort();
-  if (dates.length === 0) return 0;
-  let best = 1, current = 1;
-  for (let i = 1; i < dates.length; i++) {
-    const diff = (new Date(dates[i]).getTime() - new Date(dates[i - 1]).getTime()) / 86400000;
-    current = diff === 1 ? current + 1 : 1;
-    if (current > best) best = current;
-  }
-  return best;
-}
 
 function formatTimestamp(isoString: string): string {
   return new Date(isoString).toLocaleString('en-US', {
@@ -155,18 +132,6 @@ export default function Workout() {
     return true;
   });
 
-  // Stats row
-  const now = new Date();
-  const monthSessions = workouts.filter((w)=>{
-    const wTime = new Date(w.started_at)
-    return wTime.getMonth() === now.getMonth() && wTime.getFullYear() === now.getFullYear()
-  });
-  const currentStreak = calcStreak(workouts);
-  const bestStreak = calcBestStreak(workouts);
-  const monthVolume = monthSessions.reduce((s, w) => s + w.total_volume_kg, 0);
-  const monthVolumeLabel = monthVolume >= 1000
-    ? `${(monthVolume / 1000).toFixed(1)}k kg`
-    : `${Math.round(monthVolume)} kg`;
 
   return (
     <div className="px-4 py-6 max-w-7xl">
@@ -188,25 +153,6 @@ export default function Workout() {
       <div className="grid lg:grid-cols-[1fr_272px] gap-6 items-start">
         {/* ── Left column ── */}
         <div>
-          {/* Stats row */}
-          <div className="grid grid-cols-3 gap-3 mb-6">
-            {[
-              { icon: Dumbbell,    label: 'Total',  value: String(monthSessions.length), sub: 'this month',            accent: true  },
-              { icon: Flame,       label: 'Streak', value: `${currentStreak}d`,          sub: `best: ${bestStreak}d`,  accent: true  },
-              { icon: TrendingUp,  label: 'Volume', value: monthVolumeLabel,              sub: 'this month',            accent: false },
-            ].map(({ icon: Icon, label, value, sub, accent }) => (
-              <div key={label} className="bg-zinc-900 border border-zinc-800 rounded-xl p-3 flex items-start gap-2.5">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${accent ? 'bg-orange-500/15 text-orange-500' : 'bg-zinc-800 text-zinc-400'}`}>
-                  <Icon size={16} />
-                </div>
-                <div>
-                  <p className="text-xs text-zinc-500">{label}</p>
-                  <p className="text-lg font-bold text-white leading-tight">{value}</p>
-                  <p className="text-[10px] text-zinc-600">{sub}</p>
-                </div>
-              </div>
-            ))}
-          </div>
 
           {/* Search + filter */}
           <div className="flex flex-col sm:flex-row gap-2 mb-4">

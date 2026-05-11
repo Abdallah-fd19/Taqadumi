@@ -31,7 +31,7 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-zinc-900 border-r border-zinc-800 min-h-dvh">
+    <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-zinc-900 border-r border-zinc-800 h-dvh sticky top-0">
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-5 h-16 border-b border-zinc-800">
         <div className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center shrink-0">

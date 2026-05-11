@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Check, Trash2, Dumbbell, X, Search } from 'lucide-react';
+import { ArrowLeft, Plus, Check, Trash2, Dumbbell, X, Search,  TrendingUp, Clock, CheckCircle} from 'lucide-react';
+import { FireworksBackground } from '@/components/animate-ui/components/backgrounds/fireworks';
 import {
   createSession,
   updateSession,
@@ -33,6 +34,23 @@ function formatApiError(err: unknown): string {
   return String(err);
 }
 
+function useCountUp(target: number, duration: number, trigger: boolean) {
+  const [value, setValue] = useState(0);
+  useEffect(() => {
+    if (!trigger) { setValue(0); return; }
+    const start = performance.now();
+    let id: number;
+    const tick = (now: number) => {
+      const t = Math.min((now - start) / duration, 1);
+      setValue(Math.round((1 - Math.pow(1 - t, 3)) * target));
+      if (t < 1) id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [trigger, target, duration]);
+  return value;
+}
+
 interface ActiveExercise {
   seId: string;
   exercise: Exercise;
@@ -49,7 +67,7 @@ export default function WorkoutLogger() {
   const [searchParams] = useSearchParams();
   const accessToken = useAuthStore((s) => s.accessToken);
 
-  const [phase, setPhase] = useState<'setup' | 'active'>('setup');
+  const [phase, setPhase] = useState<'setup' | 'active' | 'summary'>('setup');
   const [sessionName, setSessionName] = useState('');
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -66,6 +84,7 @@ export default function WorkoutLogger() {
 
   const [pendingSets, setPendingSets] = useState<Record<string, PendingSet>>({});
   const [loggingSetId, setLoggingSetId] = useState<string | null>(null);
+  const [summaryStep, setSummaryStep] = useState(1);
 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -201,11 +220,20 @@ export default function WorkoutLogger() {
     if (!accessToken || !sessionId) return;
     try {
       await updateSession(accessToken, sessionId, { ended_at: new Date().toISOString() });
-      navigate('/workouts');
+      setPhase('summary');
     } catch (err) {
       setError(err);
     }
   }
+
+  const totalSets = exercises.reduce((sum, ex) => sum + ex.sets.length, 0);
+  const totalVolume = exercises.reduce((sum, ex) =>
+    sum + ex.sets.reduce((s, set) => s + parseFloat(set.weight_kg || '0') * (set.reps || 0), 0), 0
+  );
+
+  const animatedElapsed = useCountUp(elapsed,                  900, phase === 'summary' && summaryStep === 1);
+  const animatedSets    = useCountUp(totalSets,                700, phase === 'summary' && summaryStep === 2);
+  const animatedVolume  = useCountUp(Math.round(totalVolume),  700, phase === 'summary' && summaryStep === 3);
 
   const addedExerciseIds = new Set(exercises.map((e) => e.exercise.id));
 
@@ -214,6 +242,83 @@ export default function WorkoutLogger() {
       !addedExerciseIds.has(e.id) &&
       e.name.toLowerCase().includes(exerciseSearch.toLowerCase()),
   );
+
+  // ── Summary ────────────────────────────────────────────────────────────────
+  if (phase === 'summary') {
+    const animatedVolumeLabel = animatedVolume >= 1000
+      ? `${(animatedVolume / 1000).toFixed(1)}k kg`
+      : `${animatedVolume} kg`;
+
+    return (
+      <>
+      <FireworksBackground
+        className="fixed inset-0 pointer-events-none z-0"
+        population={summaryStep === 1 ? 1.5 : 0.5}
+        color={summaryStep === 2 ? '#f97316' : summaryStep === 3 ? '#22c55e' : undefined}
+      />
+      <div onClick={() => summaryStep < 3 ? setSummaryStep((s) => s + 1) : navigate('/dashboard')} className="relative z-10 px-4 max-w-lg mx-auto min-h-screen flex flex-col">
+
+        {/* Centered step content */}
+        <div className="flex-1 flex flex-col justify-center items-center text-center">
+
+          {/* Step 1 — Hero + Duration */}
+          {summaryStep === 1 && (
+            <div className="flex flex-col items-center animate-fade-slide-up">
+              <div className="w-20 h-20 rounded-full bg-green-500/15 flex items-center justify-center mb-5 animate-pop-in">
+                <CheckCircle size={36} className="text-green-400" />
+              </div>
+              <h1 className="text-3xl font-bold text-white">Workout Complete!</h1>
+              <p className="text-zinc-400 text-sm mt-2 mb-10 animate-subtitle-fade">{sessionName || 'Workout'}</p>
+              <Clock size={18} className="text-zinc-500 mb-3 animate-icon-bounce" />
+              <p className="text-5xl font-bold text-white tabular-nums animate-number-reveal">{formatElapsed(animatedElapsed)}</p>
+              <p className="text-sm text-zinc-500 mt-2 animate-subtitle-fade">Duration</p>
+            </div>
+          )}
+
+          {/* Step 2 — Sets */}
+          {summaryStep === 2 && (
+            <div className="w-full animate-card-enter">
+              <p className="text-xs font-medium text-zinc-500 uppercase tracking-widest mb-4 animate-fade-slide-up">Sets Completed</p>
+              <div className="relative bg-zinc-900 border border-zinc-800 rounded-2xl p-8 flex flex-col items-center overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-br from-orange-500/5 to-transparent pointer-events-none" />
+                <div className="w-14 h-14 rounded-2xl bg-orange-500/10 flex items-center justify-center mb-5 animate-icon-bounce">
+                  <Dumbbell size={24} className="text-orange-400" />
+                </div>
+                <p className="text-7xl font-bold text-white tabular-nums animate-number-reveal">{animatedSets}</p>
+                <p className="text-zinc-500 text-sm mt-3 animate-subtitle-fade">sets across {exercises.length} exercise{exercises.length !== 1 ? 's' : ''}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Step 3 — Volume */}
+          {summaryStep === 3 && (
+            <div className="w-full animate-card-enter">
+              <p className="text-xs font-medium text-zinc-500 uppercase tracking-widest mb-4 animate-fade-slide-up">Total Volume</p>
+              <div className="relative bg-zinc-900 border border-zinc-800 rounded-2xl p-8 flex flex-col items-center overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-br from-green-500/5 to-transparent pointer-events-none" />
+                <div className="w-14 h-14 rounded-2xl bg-green-500/10 flex items-center justify-center mb-5 animate-icon-bounce">
+                  <TrendingUp size={24} className="text-green-400" />
+                </div>
+                <p className="text-7xl font-bold text-white tabular-nums animate-number-reveal">{animatedVolumeLabel}</p>
+                <p className="text-zinc-500 text-sm mt-3 animate-subtitle-fade">total weight lifted</p>
+              </div>
+            </div>
+          )}
+
+        </div>
+
+        {/* Continue / finish prompt — pinned to bottom */}
+        <button
+          className="mx-auto animate-pulse flex text-lg items-center gap-1.5 text-white hover:text-zinc-300 transition-colors pb-16"
+        >
+          Tap to continue
+          <span className="text-lg leading-none">→</span>
+        </button>
+      </div>
+      </>
+    );
+  }
+
 
   // ── Setup ────────────────────────────────────────────────────────────────
   if (phase === 'setup') {
