@@ -5,6 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.pagination import PageNumberPagination
 
 class ExerciseListCreateView(APIView):
     permission_classes = [IsAuthenticated]
@@ -68,9 +69,13 @@ class WorkoutSessionListCreateView(APIView):
             WorkoutSession.objects
             .filter(user=request.user)
             .prefetch_related('session_exercises__exercise', 'session_exercises__sets')
+            .order_by('-started_at')
         )
-        serializer = WorkoutSessionListSerializer(sessions, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        paginator = PageNumberPagination()
+        paginator.page_size = 6
+        paginated_qs = paginator.paginate_queryset(sessions, request)
+        serializer = WorkoutSessionListSerializer(paginated_qs, many=True)
+        return paginator.get_paginated_response(serializer.data)
 
     # /sessions/
     def post(self, request):
