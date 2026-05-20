@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Dumbbell, Flame, Trophy, TrendingUp, ChevronRight, Plus } from 'lucide-react';
+import { Dumbbell, Flame, Trophy, TrendingUp, ChevronRight, Plus, Play } from 'lucide-react';
 import { CircleCheckBig } from '../../components/animate-ui/icons/circle-check-big';
 import { Link } from 'react-router-dom';
 import { type DayButton } from 'react-day-picker';
@@ -7,7 +7,7 @@ import { useAuthStore } from '../../stores/authStore';
 import MuscleHeatmap from '../../components/ui/MuscleHeatmap';
 import { Calendar } from '../../components/ui/calendar';
 import { cn } from '../../lib/utils';
-import { fetchSessions, type WorkoutSession } from '../../api/workouts';
+import { fetchSessions, fetchTemplates, type WorkoutSession, type WorkoutTemplate } from '../../api/workouts';
 
 const muscleActivity = [
   { id: 'front-deltoids' as const, label: 'Shoulders', daysAgo: 0 },
@@ -45,7 +45,7 @@ function StatCard({
     <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex items-start gap-3">
       <div
         className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-          accent ? 'bg-orange-500/15 text-orange-500' : 'bg-zinc-800 text-zinc-400'
+          accent ? 'bg-red-500/15 text-red-500' : 'bg-zinc-800 text-zinc-400'
         }`}
       >
         <Icon size={18} />
@@ -59,21 +59,6 @@ function StatCard({
   );
 }
 
-function durationMin(startedAt: string, endedAt: string | null): string {
-  if (!endedAt) return 'In progress';
-  const mins = Math.round(
-    (new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 60000,
-  );
-  return `${mins} min`;
-}
-
-function relativeDate(isoString: string): string {
-  const diffMs = Date.now() - new Date(isoString).getTime();
-  const diffDays = Math.floor(diffMs / 86400000);
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
-  return `${diffDays} days ago`;
-}
 
 function getMonday() {
   const d = new Date();
@@ -117,7 +102,7 @@ function makeWorkoutDayButton(workoutDates: Set<string>) {
           'flex aspect-square h-auto w-full min-w-[--cell-size] items-center justify-center rounded-md text-sm font-normal transition-colors',
           'hover:bg-zinc-700 text-white',
           hasWorkout && 'border-b-2 border-green-500 rounded-none',
-          !hasWorkout && 'data-[selected-single=true]:bg-orange-500',
+          !hasWorkout && 'data-[selected-single=true]:bg-red-500',
           className
         )}
         {...props}
@@ -133,6 +118,7 @@ export default function Dashboard() {
   const accessToken = useAuthStore((s) => s.accessToken);
 
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMonthly, setViewMonthly] = useState(false);
 
@@ -140,8 +126,12 @@ export default function Dashboard() {
     if (!accessToken) return;
     (async () => {
       try {
-        const data = await fetchSessions(accessToken);
-        setSessions(data);
+        const [sessionData, templateData] = await Promise.all([
+          fetchSessions(accessToken),
+          fetchTemplates(accessToken),
+        ]);
+        setSessions(sessionData.results);
+        setTemplates(templateData);
       } catch (err) {
         console.error(err);
       } finally {
@@ -156,13 +146,6 @@ export default function Dashboard() {
     d.setDate(monday.getDate() + 7);
     return d;
   }, [monday]);
-
-  const recentWorkouts = useMemo(
-    () => sessions.slice().sort((a, b) =>
-      new Date(b.started_at).getTime() - new Date(a.started_at).getTime()
-    ).slice(0, 3),
-    [sessions]
-  );
 
   const weekSessions = useMemo(
     () => sessions.filter((w) => {
@@ -217,13 +200,6 @@ export default function Dashboard() {
             })}
           </p>
         </div>
-        <Link
-          to="/workouts/new"
-          className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors cursor-pointer"
-        >
-          <Plus size={16} />
-          Log workout
-        </Link>
       </div>
 
       {/* Stats */}
@@ -235,49 +211,60 @@ export default function Dashboard() {
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
-        {/* Recent Workouts */}
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-            <h2 className="text-sm font-semibold text-white">Recent workouts</h2>
-            <Link
-              to="/workouts"
-              className="text-xs text-orange-500 hover:text-orange-400 transition-colors flex items-center gap-0.5"
-            >
-              View all <ChevronRight size={12} />
-            </Link>
-          </div>
-          <div className="divide-y divide-zinc-800">
-            {loading ? (
-              <p className="px-4 py-6 text-sm text-zinc-500 text-center">Loading…</p>
-            ) : recentWorkouts.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-zinc-500 text-center">No workouts yet</p>
-            ) : (
-              recentWorkouts.map((w) => (
-                <Link
-                  key={w.id}
-                  to={`/workouts/${w.id}`}
-                  className="flex items-center justify-between px-4 py-3 hover:bg-zinc-800/50 transition-colors group"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-white group-hover:text-orange-400 transition-colors">
-                      {w.name}
-                    </p>
-                    <p className="text-xs text-zinc-500 mt-0.5">
-                      {relativeDate(w.started_at)} · {w.total_sets} sets · {durationMin(w.started_at, w.ended_at)}
-                    </p>
+        {/* Quick Start */}
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden flex">
+          {/* Left: template list */}
+          <div className="flex flex-col flex-1 min-w-0 border-r border-zinc-800">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 shrink-0">
+              <h2 className="text-sm font-semibold text-white">Quick start</h2>
+              <Link
+                to="/workouts/templates"
+                className="text-xs text-white hover:text-red-400 transition-colors flex items-center gap-0.5"
+              >
+                Manage <ChevronRight size={12} />
+              </Link>
+            </div>
+            <div className="flex-1 divide-y divide-zinc-800">
+              {loading ? (
+                <p className="px-4 py-6 text-sm text-zinc-500 text-center">Loading…</p>
+              ) : templates.length === 0 ? (
+                <p className="px-4 py-6 text-sm text-zinc-500 text-center">No templates yet</p>
+              ) : (
+                templates.slice(0, 4).map((t) => (
+                  <div key={t.id} className="flex items-center justify-between px-4 py-3 gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white truncate">{t.name}</p>
+                      <p className="text-xs text-zinc-500 mt-0.5">
+                        {t.template_exercises.length} exercise{t.template_exercises.length !== 1 ? 's' : ''}
+                      </p>
+                    </div>
+                    <Link
+                      to={`/workouts/new?template=${t.id}`}
+                      className="flex items-center gap-1 bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors shrink-0 cursor-pointer"
+                    >
+                      <Play size={10} className="fill-current" />
+                      Start
+                    </Link>
                   </div>
-                  <ChevronRight size={14} className="text-zinc-700 group-hover:text-zinc-400 transition-colors" />
-                </Link>
-              ))
-            )}
+                ))
+              )}
+            </div>            
           </div>
-          <div className="px-4 py-3 border-t border-zinc-800">
+
+          {/* Right: new template */}
+          <div className="w-40 shrink-0 flex flex-col items-center justify-center gap-4 p-4 text-center">
+            <div className="w-12 h-12 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-400">
+              <Plus size={22} />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-white leading-tight">New template</p>
+              <p className="text-xs text-zinc-500 mt-1 leading-snug">Build your training split</p>
+            </div>
             <Link
-              to="/workouts/new"
-              className="flex items-center justify-center gap-2 w-full py-2 rounded-lg border border-dashed border-zinc-700 hover:border-orange-500/50 hover:bg-orange-500/5 text-zinc-500 hover:text-orange-500 text-sm transition-colors cursor-pointer"
+              to="/workouts/templates/new"
+              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
             >
-              <Plus size={14} />
-              Start a workout
+              Create
             </Link>
           </div>
         </div>
@@ -290,7 +277,7 @@ export default function Dashboard() {
             </h2>
             <button
               onClick={() => setViewMonthly((prev) => !prev)}
-              className="text-xs text-orange-500 hover:text-orange-400 transition-colors cursor-pointer"
+              className="text-xs text-red-500 hover:text-red-400 transition-colors cursor-pointer"
             >
               {viewMonthly ? 'This week' : 'Monthly'}
             </button>

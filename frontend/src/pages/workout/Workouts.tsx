@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Search, Trash2, LayoutTemplate } from 'lucide-react';
+import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Trash2, LayoutTemplate, Play } from 'lucide-react';
+import { cn } from '../../lib/utils';
 import { fetchSessions, deleteSession, fetchTemplates, deleteTemplate } from '../../api/workouts';
 import type { WorkoutSession, WorkoutTemplate, Exercise } from '../../api/workouts';
 import { useAuthStore } from '../../stores/authStore';
@@ -38,27 +39,28 @@ function formatTimestamp(isoString: string): string {
 
 
 const MUSCLE_COLORS: Record<Exercise['muscle_group'], string> = {
-  chest:     'bg-blue-500',
+  chest:     'bg-red-500',
   back:      'bg-emerald-500',
   legs:      'bg-violet-500',
-  shoulders: 'bg-orange-500',
+  shoulders: 'bg-red-500',
   arms:      'bg-yellow-500',
   core:      'bg-red-500',
   cardio:    'bg-cyan-500',
 };
 
-
-const FILTERS = ['All', 'This week', 'This month'] as const;
-type Filter = (typeof FILTERS)[number];
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
 export default function Workout() {
-  const [filter, setFilter] = useState<Filter>('All');
-  const [search, setSearch] = useState('');
+  const [selectedYear,  setSelectedYear]  = useState<number | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
+  const [selectedDay,   setSelectedDay]   = useState<number | null>(null);
   const [workouts, setWorkouts] = useState<WorkoutSession[]>([]);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
   const { dialog, openDialog, closeDialog } = useConfirmDialog();
   const { showToast } = useToast();
@@ -68,21 +70,23 @@ export default function Workout() {
  
   useEffect(() => {
     if (!accessToken) return;
+    setLoading(true);
     (async () => {
       try {
         const [sessions, tmpl] = await Promise.all([
-          fetchSessions(accessToken),
-          fetchTemplates(accessToken),
+          fetchSessions(accessToken, page),
+          page === 1 ? fetchTemplates(accessToken) : Promise.resolve(null),
         ]);
-        setWorkouts(sessions);
-        setTemplates(tmpl);
+        setWorkouts(sessions.results);
+        setTotalCount(sessions.count);
+        if (tmpl) setTemplates(tmpl);
       } catch (err) {
         setError(err);
       } finally {
         setLoading(false);
       }
     })();
-  }, [accessToken]);
+  }, [accessToken, page]);
 
   function handleDelete(e: React.MouseEvent, sessionId: string) {
     e.preventDefault();
@@ -117,18 +121,37 @@ export default function Workout() {
     });
   }
 
+  const availableYears = useMemo(
+    () => [...new Set(workouts.map((w) => new Date(w.started_at).getFullYear()))].sort((a, b) => b - a),
+    [workouts],
+  );
+
+  const availableMonths = useMemo(() => {
+    if (selectedYear === null) return [];
+    return [...new Set(
+      workouts
+        .filter((w) => new Date(w.started_at).getFullYear() === selectedYear)
+        .map((w) => new Date(w.started_at).getMonth()),
+    )].sort((a, b) => a - b);
+  }, [workouts, selectedYear]);
+
+  const availableDays = useMemo(() => {
+    if (selectedYear === null || selectedMonth === null) return [];
+    return [...new Set(
+      workouts
+        .filter((w) => {
+          const d = new Date(w.started_at);
+          return d.getFullYear() === selectedYear && d.getMonth() === selectedMonth;
+        })
+        .map((w) => new Date(w.started_at).getDate()),
+    )].sort((a, b) => a - b);
+  }, [workouts, selectedYear, selectedMonth]);
+
   const filtered = workouts.filter((w: WorkoutSession) => {
-    if (search && !w.name.toLowerCase().includes(search.toLowerCase())) return false;
-    if (filter === 'This week') {
-      const cutoff = new Date();
-      cutoff.setDate(cutoff.getDate() - 7);
-      return new Date(w.started_at) >= cutoff;
-    }
-    if (filter === 'This month') {
-      const now = new Date();
-      const d = new Date(w.started_at);
-      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-    }
+    const d = new Date(w.started_at);
+    if (selectedYear  !== null && d.getFullYear() !== selectedYear)  return false;
+    if (selectedMonth !== null && d.getMonth()    !== selectedMonth) return false;
+    if (selectedDay   !== null && d.getDate()     !== selectedDay)   return false;
     return true;
   });
 
@@ -143,10 +166,10 @@ export default function Workout() {
         </div>
         <Link
           to="/workouts/new"
-          className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+          className="flex items-center gap-1.5 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
         >
-          <Plus size={16} />
-          New
+          <Play size={16} className="animate-play-pulse" />
+          Start Workout
         </Link>
       </div>
 
@@ -154,31 +177,92 @@ export default function Workout() {
         {/* ── Left column ── */}
         <div>
 
-          {/* Search + filter */}
-          <div className="flex flex-col sm:flex-row gap-2 mb-4">
-            <div className="relative flex-1">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-              <input
-                type="text"
-                placeholder="Search workouts…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-8 pr-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600"
-              />
-            </div>
-            <div className="flex gap-1 bg-zinc-900 border border-zinc-800 rounded-lg p-1">
-              {FILTERS.map((f) => (
+          {/* Date filter */}
+          <div className="mb-4 bg-zinc-900 border border-zinc-800 rounded-xl p-3 space-y-2.5">
+            {/* Year row */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[10px] font-medium text-zinc-600 uppercase tracking-wider w-8 shrink-0">Year</span>
+              <div className="flex gap-1.5 flex-wrap flex-1">
+                {availableYears.length === 0 ? (
+                  <span className="text-xs text-zinc-700">No workouts yet</span>
+                ) : (
+                  availableYears.map((y) => (
+                    <button
+                      key={y}
+                      onClick={() => {
+                        if (selectedYear === y) { setSelectedYear(null); setSelectedMonth(null); setSelectedDay(null); }
+                        else { setSelectedYear(y); setSelectedMonth(null); setSelectedDay(null); }
+                      }}
+                      className={cn(
+                        'px-3 py-1 rounded-lg text-xs font-semibold border transition-colors',
+                        selectedYear === y
+                          ? 'bg-red-500 border-red-500 text-white'
+                          : 'border-zinc-700 text-zinc-500 hover:text-white hover:border-zinc-600',
+                      )}
+                    >
+                      {y}
+                    </button>
+                  ))
+                )}
+              </div>
+              {(selectedYear !== null || selectedMonth !== null || selectedDay !== null) && (
                 <button
-                  key={f}
-                  onClick={() => setFilter(f)}
-                  className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-                    filter === f ? 'bg-zinc-700 text-white' : 'text-zinc-500 hover:text-zinc-300'
-                  }`}
+                  onClick={() => { setSelectedYear(null); setSelectedMonth(null); setSelectedDay(null); }}
+                  className="text-xs text-zinc-600 hover:text-zinc-400 transition-colors shrink-0"
                 >
-                  {f}
+                  Clear
                 </button>
-              ))}
+              )}
             </div>
+
+            {/* Month row */}
+            {selectedYear !== null && availableMonths.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] font-medium text-zinc-600 uppercase tracking-wider w-8 shrink-0">Mo</span>
+                <div className="flex gap-1.5 flex-wrap">
+                  {availableMonths.map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => {
+                        if (selectedMonth === m) { setSelectedMonth(null); setSelectedDay(null); }
+                        else { setSelectedMonth(m); setSelectedDay(null); }
+                      }}
+                      className={cn(
+                        'px-3 py-1 rounded-lg text-xs font-semibold border transition-colors',
+                        selectedMonth === m
+                          ? 'bg-red-500 border-red-500 text-white'
+                          : 'border-zinc-700 text-zinc-500 hover:text-white hover:border-zinc-600',
+                      )}
+                    >
+                      {MONTHS[m]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Day row */}
+            {selectedMonth !== null && availableDays.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] font-medium text-zinc-600 uppercase tracking-wider w-8 shrink-0">Day</span>
+                <div className="flex gap-1.5 flex-wrap">
+                  {availableDays.map((d) => (
+                    <button
+                      key={d}
+                      onClick={() => setSelectedDay(selectedDay === d ? null : d)}
+                      className={cn(
+                        'w-8 h-8 rounded-lg text-xs font-semibold border transition-colors',
+                        selectedDay === d
+                          ? 'bg-red-500 border-red-500 text-white'
+                          : 'border-zinc-700 text-zinc-500 hover:text-white hover:border-zinc-600',
+                      )}
+                    >
+                      {d}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Workout list */}
@@ -197,7 +281,7 @@ export default function Workout() {
               <p className="text-zinc-600 text-sm mt-1">Try a different filter or log a new session.</p>
             </div>
           ) : (
-            <div key={`${filter}-${search}`} className="space-y-2">
+            <div key={`${selectedYear}-${selectedMonth}-${selectedDay}`} className="space-y-2">
               {filtered.map((w, i) => (
                 <Link
                   key={w.id}
@@ -207,11 +291,11 @@ export default function Workout() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-orange-500/10 text-orange-500 flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
                         <Dumbbell size={17} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-white group-hover:text-orange-400 transition-colors">
+                        <p className="text-sm font-semibold text-white group-hover:text-red-400 transition-colors">
                           {w.name}
                         </p>
                         <p className="text-xs text-zinc-500 mt-0.5">{formatTimestamp(w.started_at)}</p>
@@ -249,14 +333,28 @@ export default function Workout() {
             </div>
           )}
 
-          {/* Start new workout CTA */}
-          <Link
-            to="/workouts/new"
-            className="mt-4 flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-dashed border-zinc-700 hover:border-orange-500/50 hover:bg-orange-500/5 text-zinc-500 hover:text-orange-500 text-sm transition-colors"
-          >
-            <Plus size={14} />
-            Start a new workout
-          </Link>
+          {/* Pagination */}
+          {totalCount > 0 && (
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <button
+                onClick={() => setPage((p) => p - 1)}
+                disabled={page === 1}
+                className="px-4 py-2 rounded-lg border border-zinc-700 text-xs font-medium text-zinc-400 hover:text-white hover:border-zinc-600 disabled:opacity-30 disabled:cursor-default transition-colors"
+              >
+                ← Previous
+              </button>
+              <span className="text-xs text-zinc-600 tabular-nums">
+                Page {page} of {Math.ceil(totalCount / 6)}
+              </span>
+              <button
+                onClick={() => setPage((p) => p + 1)}
+                disabled={page >= Math.ceil(totalCount / 6)}
+                className="px-4 py-2 rounded-lg border border-zinc-700 text-xs font-medium text-zinc-400 hover:text-white hover:border-zinc-600 disabled:opacity-30 disabled:cursor-default transition-colors"
+              >
+                Next →
+              </button>
+            </div>
+          )}
         </div>
 
         {/* ── Right panel ── */}
@@ -272,12 +370,12 @@ export default function Workout() {
                     className="flex items-center justify-between flex-1 px-3 py-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-colors group"
                   >
                     <div className="flex items-center gap-2.5">
-                      <div className="w-6 h-6 rounded bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
+                      <div className="w-6 h-6 rounded bg-red-500/15 text-red-500 flex items-center justify-center shrink-0">
                         <Dumbbell size={12} />
                       </div>
                       <span className="text-sm text-zinc-300 group-hover:text-white transition-colors">{t.name}</span>
                     </div>
-                    <Plus size={14} className="text-zinc-600 group-hover:text-orange-500 transition-colors" />
+                    <Plus size={14} className="text-zinc-600 group-hover:text-red-500 transition-colors" />
                   </Link>
                   <button
                     onClick={() => handleDeleteTemplate(t.id)}
@@ -290,7 +388,7 @@ export default function Workout() {
               ))}
               <Link
                 to="/workouts/templates/new"
-                className="flex items-center justify-center gap-2 w-full px-3 py-2.5 rounded-lg border border-dashed border-zinc-700 hover:border-orange-500/50 hover:bg-orange-500/5 text-zinc-500 hover:text-orange-500 text-sm transition-colors"
+                className="flex items-center justify-center gap-2 w-full px-3 py-2.5 rounded-lg border border-dashed border-zinc-700 hover:border-red-500/50 hover:bg-red-500/5 text-zinc-500 hover:text-red-500 text-sm transition-colors"
               >
                 <LayoutTemplate size={13} />
                 New template

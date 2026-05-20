@@ -160,8 +160,15 @@ export async function deleteExercise(token: string, exerciseId: string): Promise
 
 // ── Sessions ───────────────────────────────────────────────────────────────
 
-export async function fetchSessions(token: string): Promise<WorkoutSession[]> {
-  return request(token, '/workouts/sessions/');
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export async function fetchSessions(token: string, page = 1): Promise<PaginatedResponse<WorkoutSession>> {
+  return request(token, `/workouts/sessions/?page=${page}`);
 }
 
 export async function createSession(

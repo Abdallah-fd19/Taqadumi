@@ -10,6 +10,7 @@ import Workouts from './pages/workout/Workouts';
 import WorkoutLogger from './pages/workout/WorkoutLogger';
 import WorkoutDetail from './pages/workout/WorkoutDetail';
 import TemplateBuilder from './pages/workout/TemplateBuilder';
+import Templates from './pages/workout/Templates';
 import ExerciseLibrary from './pages/exercises/ExerciseLibrary';
 
 export default function App() {
@@ -33,6 +34,7 @@ export default function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/workouts" element={<Workouts />} />
             <Route path="/workouts/new" element={<WorkoutLogger />} />
+            <Route path="/workouts/templates" element={<Templates />} />
             <Route path="/workouts/templates/new" element={<TemplateBuilder />} />
             <Route path="/workouts/:id" element={<WorkoutDetail />} />
             <Route path="/exercises" element={<ExerciseLibrary />} />

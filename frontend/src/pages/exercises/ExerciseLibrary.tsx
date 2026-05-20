@@ -19,20 +19,20 @@ const MUSCLE_GROUPS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core', 'ca
 const EQUIPMENT_OPTIONS = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'other'] as const;
 
 const MUSCLE_DOT: Record<Exercise['muscle_group'], string> = {
-  chest:     'bg-blue-400',
+  chest:     'bg-red-400',
   back:      'bg-emerald-400',
   legs:      'bg-violet-400',
-  shoulders: 'bg-orange-400',
+  shoulders: 'bg-red-400',
   arms:      'bg-yellow-400',
   core:      'bg-red-400',
   cardio:    'bg-cyan-400',
 };
 
 const MUSCLE_LABEL: Record<Exercise['muscle_group'], string> = {
-  chest:     'text-blue-400',
+  chest:     'text-red-400',
   back:      'text-emerald-400',
   legs:      'text-violet-400',
-  shoulders: 'text-orange-400',
+  shoulders: 'text-red-400',
   arms:      'text-yellow-400',
   core:      'text-red-400',
   cardio:    'text-cyan-400',
@@ -184,7 +184,7 @@ export default function ExerciseLibrary() {
         </div>
         <button
           onClick={openCreate}
-          className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+          className="flex items-center gap-1.5 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
         >
           <Plus size={16} />
           New
@@ -213,7 +213,7 @@ export default function ExerciseLibrary() {
                   onClick={() => setMuscleFilter(g)}
                   className={`px-3 py-1 rounded-full text-xs font-medium transition-colors capitalize ${
                     muscleFilter === g
-                      ? 'bg-orange-500 text-white'
+                      ? 'bg-red-500 text-white'
                       : 'bg-zinc-900 border border-zinc-800 text-zinc-500 hover:text-zinc-300'
                   }`}
                 >
@@ -256,7 +256,7 @@ export default function ExerciseLibrary() {
                 >
                   {/* Top row */}
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-500 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
                       <Dumbbell size={14} />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -372,7 +372,7 @@ export default function ExerciseLibrary() {
                       onClick={() => setForm((f) => ({ ...f, muscle_group: g }))}
                       className={`px-2.5 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
                         form.muscle_group === g
-                          ? 'bg-orange-500 text-white'
+                          ? 'bg-red-500 text-white'
                           : 'bg-zinc-800 text-zinc-400 hover:text-white'
                       }`}
                     >
@@ -391,7 +391,7 @@ export default function ExerciseLibrary() {
                       onClick={() => setForm((f) => ({ ...f, equipment: eq }))}
                       className={`px-2.5 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
                         form.equipment === eq
-                          ? 'bg-orange-500 text-white'
+                          ? 'bg-red-500 text-white'
                           : 'bg-zinc-800 text-zinc-400 hover:text-white'
                       }`}
                     >
@@ -417,7 +417,7 @@ export default function ExerciseLibrary() {
               <button
                 onClick={handleSubmit}
                 disabled={submitting || !form.name.trim()}
-                className="w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
+                className="w-full flex items-center justify-center gap-2 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
               >
                 <Check size={15} />
                 {submitting ? 'Saving…' : editingId ? 'Save Changes' : 'Create Exercise'}

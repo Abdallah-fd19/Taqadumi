@@ -86,7 +86,21 @@ export default function WorkoutLogger() {
   const [loggingSetId, setLoggingSetId] = useState<string | null>(null);
   const [summaryStep, setSummaryStep] = useState(1);
 
+  const REST_DURATION = 90;
+  const [restSecondsLeft, setRestSecondsLeft] = useState<number | null>(null);
+  const [restTotal, setRestTotal] = useState(REST_DURATION);
+
+  const REST_R = 40;
+  const REST_CIRC = 2 * Math.PI * REST_R;
+
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (restSecondsLeft === null) return;
+    if (restSecondsLeft <= 0) { setRestSecondsLeft(null); return; }
+    const id = setTimeout(() => setRestSecondsLeft((s) => s !== null ? s - 1 : null), 1000);
+    return () => clearTimeout(id);
+  }, [restSecondsLeft]);
 
   useEffect(() => {
     if (phase !== 'active') return;
@@ -195,6 +209,8 @@ export default function WorkoutLogger() {
         prev.map((e) => e.seId === seId ? { ...e, sets: [...e.sets, set] } : e)
       );
       setPendingSets((prev) => ({ ...prev, [seId]: { weight: '', reps: '' } }));
+      setRestSecondsLeft(REST_DURATION);
+      setRestTotal(REST_DURATION);
     } catch (err) {
       setError(err);
     } finally {
@@ -264,8 +280,8 @@ export default function WorkoutLogger() {
           {/* Step 1 — Hero + Duration */}
           {summaryStep === 1 && (
             <div className="flex flex-col items-center animate-fade-slide-up">
-              <div className="w-20 h-20 rounded-full bg-green-500/15 flex items-center justify-center mb-5 animate-pop-in">
-                <CheckCircle size={36} className="text-green-400" />
+              <div className="w-20 h-20 rounded-full bg-red-500/15 flex items-center justify-center mb-5 animate-pop-in">
+                <CheckCircle size={36} className="text-red-400" />
               </div>
               <h1 className="text-3xl font-bold text-white">Workout Complete!</h1>
               <p className="text-zinc-400 text-sm mt-2 mb-10 animate-subtitle-fade">{sessionName || 'Workout'}</p>
@@ -280,9 +296,9 @@ export default function WorkoutLogger() {
             <div className="w-full animate-card-enter">
               <p className="text-xs font-medium text-zinc-500 uppercase tracking-widest mb-4 animate-fade-slide-up">Sets Completed</p>
               <div className="relative bg-zinc-900 border border-zinc-800 rounded-2xl p-8 flex flex-col items-center overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-br from-orange-500/5 to-transparent pointer-events-none" />
-                <div className="w-14 h-14 rounded-2xl bg-orange-500/10 flex items-center justify-center mb-5 animate-icon-bounce">
-                  <Dumbbell size={24} className="text-orange-400" />
+                <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent pointer-events-none" />
+                <div className="w-14 h-14 rounded-2xl bg-red-500/10 flex items-center justify-center mb-5 animate-icon-bounce">
+                  <Dumbbell size={24} className="text-red-400" />
                 </div>
                 <p className="text-7xl font-bold text-white tabular-nums animate-number-reveal">{animatedSets}</p>
                 <p className="text-zinc-500 text-sm mt-3 animate-subtitle-fade">sets across {exercises.length} exercise{exercises.length !== 1 ? 's' : ''}</p>
@@ -295,9 +311,9 @@ export default function WorkoutLogger() {
             <div className="w-full animate-card-enter">
               <p className="text-xs font-medium text-zinc-500 uppercase tracking-widest mb-4 animate-fade-slide-up">Total Volume</p>
               <div className="relative bg-zinc-900 border border-zinc-800 rounded-2xl p-8 flex flex-col items-center overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-br from-green-500/5 to-transparent pointer-events-none" />
-                <div className="w-14 h-14 rounded-2xl bg-green-500/10 flex items-center justify-center mb-5 animate-icon-bounce">
-                  <TrendingUp size={24} className="text-green-400" />
+                <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent pointer-events-none" />
+                <div className="w-14 h-14 rounded-2xl bg-red-500/10 flex items-center justify-center mb-5 animate-icon-bounce">
+                  <TrendingUp size={24} className="text-red-400" />
                 </div>
                 <p className="text-7xl font-bold text-white tabular-nums animate-number-reveal">{animatedVolumeLabel}</p>
                 <p className="text-zinc-500 text-sm mt-3 animate-subtitle-fade">total weight lifted</p>
@@ -360,7 +376,7 @@ export default function WorkoutLogger() {
           <button
             onClick={handleStart}
             disabled={starting}
-            className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
+            className="w-full bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
           >
             {starting ? 'Starting…' : <><Plus size={16} /> Start Workout</>}
           </button>
@@ -375,11 +391,11 @@ export default function WorkoutLogger() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-lg font-bold text-white">{sessionName || 'Workout'}</h1>
-          <p className="text-orange-400 text-sm font-mono mt-0.5">{formatElapsed(elapsed)}</p>
+          <p className="text-red-400 text-sm font-mono mt-0.5">{formatElapsed(elapsed)}</p>
         </div>
         <button
           onClick={handleFinish}
-          className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+          className="bg-red-500 hover:bg-red-600 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
         >
           Finish
         </button>
@@ -396,7 +412,7 @@ export default function WorkoutLogger() {
           <div key={ex.seId} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-orange-500/10 text-orange-500 flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
                   <Dumbbell size={13} />
                 </div>
                 <div>
@@ -470,7 +486,7 @@ export default function WorkoutLogger() {
                 onClick={() => handleLogSet(ex.seId, ex.exercise.id)}
                 disabled={loggingSetId === ex.seId}
                 aria-label="Log set"
-                className="w-7 h-7 flex items-center justify-center rounded-md bg-orange-500/15 text-orange-500 hover:bg-orange-500/25 disabled:opacity-40 transition-colors"
+                className="w-7 h-7 flex items-center justify-center rounded-md bg-red-500/15 text-red-500 hover:bg-red-500/25 disabled:opacity-40 transition-colors"
               >
                 <Check size={13} />
               </button>
@@ -480,12 +496,71 @@ export default function WorkoutLogger() {
 
         <button
           onClick={() => setPickerOpen(true)}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-zinc-700 hover:border-orange-500/50 hover:bg-orange-500/5 text-zinc-500 hover:text-orange-500 text-sm transition-colors"
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-zinc-700 hover:border-red-500/50 hover:bg-red-500/5 text-zinc-500 hover:text-red-500 text-sm transition-colors"
         >
           <Plus size={14} />
           Add Exercise
         </button>
       </div>
+
+      {/* Rest timer */}
+      {restSecondsLeft !== null && (
+        <div className="fixed bottom-0 left-0 right-0 lg:left-60 z-40 flex justify-center px-4 pb-6 pointer-events-none">
+          <div className="w-full max-w-lg bg-zinc-900 border border-zinc-700 rounded-2xl p-4 shadow-2xl pointer-events-auto animate-fade-slide-up">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Clock size={14} className="text-red-400" />
+                <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Rest Timer</span>
+              </div>
+              <button
+                onClick={() => setRestSecondsLeft(null)}
+                className="text-xs text-zinc-500 hover:text-white transition-colors px-2 py-0.5 rounded"
+              >
+                Skip
+              </button>
+            </div>
+            <div className="flex items-center justify-center gap-6 py-1">
+              <button
+                onClick={() => setRestSecondsLeft((s) => s !== null ? Math.max(5, s - 10) : null)}
+                className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white text-xs font-semibold transition-colors"
+              >
+                −10s
+              </button>
+
+              <div className="relative w-24 h-24 shrink-0">
+                <svg width="96" height="96" className="-rotate-90">
+                  <circle cx="48" cy="48" r={REST_R} fill="none" stroke="#27272a" strokeWidth="6" />
+                  <circle
+                    cx="48" cy="48" r={REST_R}
+                    fill="none"
+                    stroke="#f97316"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray={REST_CIRC}
+                    strokeDashoffset={REST_CIRC * (1 - restSecondsLeft / restTotal)}
+                    style={{ transition: 'stroke-dashoffset 1s linear' }}
+                  />
+                </svg>
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <p className="text-xl font-bold text-white tabular-nums font-mono">
+                    {formatElapsed(restSecondsLeft)}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => {
+                  setRestSecondsLeft((s) => s !== null ? s + 10 : null);
+                  setRestTotal((t) => t + 10);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white text-xs font-semibold transition-colors"
+              >
+                +10s
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Exercise picker overlay */}
       {pickerOpen && (
@@ -527,14 +602,14 @@ export default function WorkoutLogger() {
                   className="w-full flex items-center justify-between px-3 py-3 rounded-xl hover:bg-zinc-800 disabled:opacity-50 transition-colors group text-left"
                 >
                   <div>
-                    <p className="text-sm text-white group-hover:text-orange-400 transition-colors">
+                    <p className="text-sm text-white group-hover:text-red-400 transition-colors">
                       {ex.name}
                     </p>
                     <p className="text-[11px] text-zinc-500 capitalize mt-0.5">
                       {ex.muscle_group} · {ex.equipment}
                     </p>
                   </div>
-                  <Plus size={14} className="text-zinc-600 group-hover:text-orange-500 transition-colors shrink-0" />
+                  <Plus size={14} className="text-zinc-600 group-hover:text-red-500 transition-colors shrink-0" />
                 </button>
               ))
             )}

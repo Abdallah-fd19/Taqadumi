@@ -169,7 +169,7 @@ export default function WorkoutDetail() {
               <div key={se.id} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
                 {/* Exercise header */}
                 <div className="flex items-center gap-2.5 mb-3">
-                  <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-500 flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center shrink-0">
                     <Dumbbell size={14} />
                   </div>
                   <div className="flex-1 min-w-0">

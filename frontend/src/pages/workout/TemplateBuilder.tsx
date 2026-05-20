@@ -1,15 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Plus, Dumbbell, X, Search, LayoutTemplate } from 'lucide-react';
+import {
+  ArrowLeft, Plus, Dumbbell, X, Search,
+  Check, LayoutTemplate,
+} from 'lucide-react';
 import {
   createTemplate,
   fetchExercises,
   addTemplateExercise,
   removeTemplateExercise,
-  updateTemplateExercise,
+
 } from '../../api/workouts';
 import type { Exercise } from '../../api/workouts';
 import { useAuthStore } from '../../stores/authStore';
+import { cn } from '../../lib/utils';
 
 function formatApiError(err: unknown): string {
   if (err && typeof err === 'object') {
@@ -22,320 +26,358 @@ function formatApiError(err: unknown): string {
   return String(err);
 }
 
-interface TemplateExerciseEntry {
+interface Entry {
+  teId: string;
   exercise: Exercise;
-  targetSets: string;
-  targetReps: string;
 }
+
+const MUSCLE_GROUPS = ['all', 'chest', 'back', 'shoulders', 'arms', 'legs', 'core', 'cardio'] as const;
+type MuscleFilter = (typeof MUSCLE_GROUPS)[number];
+
+const MUSCLE_DOT: Record<string, string> = {
+  chest:     'bg-red-500',
+  back:      'bg-purple-500',
+  shoulders: 'bg-red-400',
+  arms:      'bg-yellow-500',
+  legs:      'bg-red-500',
+  core:      'bg-red-500',
+  cardio:    'bg-cyan-500',
+};
+
 
 export default function TemplateBuilder() {
   const navigate = useNavigate();
   const accessToken = useAuthStore((s) => s.accessToken);
+  const nameRef = useRef<HTMLInputElement>(null);
 
-  const [phase, setPhase] = useState<'setup' | 'builder'>('setup');
   const [templateName, setTemplateName] = useState('');
   const [description, setDescription] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
   const [templateId, setTemplateId] = useState<string | null>(null);
-  const [entries, setEntries] = useState<TemplateExerciseEntry[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [nameError, setNameError] = useState(false);
 
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [entries, setEntries] = useState<Entry[]>([]);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
   const [exerciseSearch, setExerciseSearch] = useState('');
-  const [addingExerciseId, setAddingExerciseId] = useState<string | null>(null);
-  const [removingExerciseId, setRemovingExerciseId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<MuscleFilter>('all');
+  const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
-    if (!accessToken || phase !== 'builder') return;
-    fetchExercises(accessToken).then(setAllExercises).catch(() => {});
-  }, [accessToken, phase]);
+    if (!accessToken) return;
+    async function load() {
+      try { setAllExercises(await fetchExercises(accessToken!)); } catch {}
+    }
+    load();
+  }, [accessToken]);
 
-  async function handleCreate() {
-    if (!accessToken || !templateName.trim()) return;
-    setCreating(true);
-    setError(null);
+  function addPending(id: string) {
+    setPendingIds((prev) => new Set(prev).add(id));
+  }
+  function removePending(id: string) {
+    setPendingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
+  }
+
+  async function ensureTemplate(): Promise<string | null> {
+    if (templateId) return templateId;
+    if (!templateName.trim()) {
+      setNameError(true);
+      nameRef.current?.focus();
+      return null;
+    }
+    setSaving(true);
     try {
-      const tmpl = await createTemplate(accessToken, {
+      const tmpl = await createTemplate(accessToken!, {
         name: templateName.trim(),
         description: description.trim() || undefined,
       });
       setTemplateId(tmpl.id);
-      setPhase('builder');
+      return tmpl.id;
     } catch (err) {
       setError(err);
+      return null;
     } finally {
-      setCreating(false);
+      setSaving(false);
     }
   }
 
   async function handleAddExercise(exercise: Exercise) {
-    if (!accessToken || !templateId) return;
-    setAddingExerciseId(exercise.id);
+    if (!accessToken) return;
+    const tid = await ensureTemplate();
+    if (!tid) return;
+    addPending(exercise.id);
     try {
-      await addTemplateExercise(accessToken, templateId, {
+      const te = await addTemplateExercise(accessToken, tid, {
         exercise_id: exercise.id,
         order: entries.length,
       });
-      setEntries((prev) => [...prev, { exercise, targetSets: '', targetReps: '' }]);
+      setEntries((prev) => [...prev, { teId: te.id, exercise: te.exercise }]);
       setPickerOpen(false);
       setExerciseSearch('');
     } catch (err) {
       setError(err);
     } finally {
-      setAddingExerciseId(null);
+      removePending(exercise.id);
     }
   }
 
-  async function handleRemoveExercise(exerciseId: string) {
+  async function handleRemove(teId: string, exerciseId: string) {
     if (!accessToken || !templateId) return;
-    setRemovingExerciseId(exerciseId);
+    addPending(teId);
     try {
       await removeTemplateExercise(accessToken, templateId, exerciseId);
-      setEntries((prev) => prev.filter((e) => e.exercise.id !== exerciseId));
+      setEntries((prev) => prev.filter((e) => e.teId !== teId));
     } catch (err) {
       setError(err);
     } finally {
-      setRemovingExerciseId(null);
+      removePending(teId);
     }
   }
 
-  async function handleTargetBlur(exerciseId: string, targetSets: string, targetReps: string) {
-    if (!accessToken || !templateId) return;
-    const sets = parseInt(targetSets);
-    const reps = parseInt(targetReps);
-    try {
-      await updateTemplateExercise(accessToken, templateId, exerciseId, {
-        target_sets: isNaN(sets) ? undefined : sets,
-        target_reps: isNaN(reps) ? undefined : reps,
-      });
-    } catch { /* non-critical */ }
+  async function handleSave() {
+    if (templateId) { navigate('/workouts'); return; }
+    const tid = await ensureTemplate();
+    if (tid) navigate('/workouts');
   }
 
-  const addedExerciseIds = new Set(entries.map((e) => e.exercise.id));
-  const filteredExercises = allExercises.filter(
-    (e) =>
-      !addedExerciseIds.has(e.id) &&
-      e.name.toLowerCase().includes(exerciseSearch.toLowerCase()),
-  );
+  const addedIds = new Set(entries.map((e) => e.exercise.id));
 
-  // ── Setup ─────────────────────────────────────────────────────────────────
-  if (phase === 'setup') {
+  const filteredExercises = allExercises.filter((e) => {
+    const matchSearch = e.name.toLowerCase().includes(exerciseSearch.toLowerCase());
+    const matchTab = activeTab === 'all' || e.muscle_group === activeTab;
+    return matchSearch && matchTab;
+  });
+
+  // Shared browser JSX — rendered as a plain function (no hooks) to avoid re-mount
+  function browserContent() {
     return (
-      <div className="px-4 py-6 max-w-lg mx-auto">
-        <button
-          onClick={() => navigate('/workouts')}
-          className="flex items-center gap-1.5 text-zinc-500 hover:text-white text-sm mb-6 transition-colors"
-        >
-          <ArrowLeft size={15} />
-          Back
-        </button>
-
-        <h1 className="text-2xl font-bold text-white mb-1">New Template</h1>
-        <p className="text-zinc-500 text-sm mb-8">Save a workout structure to reuse later.</p>
-
-        {!!error && (
-          <div className="mb-4 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20">
-            <p className="text-red-400 text-sm">{formatApiError(error)}</p>
-          </div>
-        )}
-
-        <div className="space-y-3">
-          <div>
-            <label htmlFor="template-name" className="block text-xs font-medium text-zinc-400 mb-1.5">
-              Template name
-            </label>
+      <>
+        {/* Search */}
+        <div className="px-4 py-3 border-b border-zinc-800 shrink-0">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
             <input
-              id="template-name"
               type="text"
-              placeholder="e.g. Push Day, Upper Body…"
-              value={templateName}
-              onChange={(e) => setTemplateName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600"
+              placeholder="Search exercises…"
+              value={exerciseSearch}
+              onChange={(e) => setExerciseSearch(e.target.value)}
+              className="w-full bg-zinc-800 border border-zinc-700 rounded-lg pl-8 pr-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600"
             />
           </div>
-
-          <div>
-            <label htmlFor="template-desc" className="block text-xs font-medium text-zinc-400 mb-1.5">
-              Description <span className="text-zinc-600">(optional)</span>
-            </label>
-            <input
-              id="template-desc"
-              type="text"
-              placeholder="e.g. Chest, shoulders, triceps"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600"
-            />
-          </div>
-
-          <button
-            onClick={handleCreate}
-            disabled={creating || !templateName.trim()}
-            className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
-          >
-            {creating ? 'Creating…' : <><LayoutTemplate size={15} /> Create Template</>}
-          </button>
         </div>
-      </div>
+
+        {/* Muscle tabs */}
+        <div className="flex gap-1.5 px-4 py-2.5 border-b border-zinc-800 overflow-x-auto [scrollbar-width:none] shrink-0">
+          {MUSCLE_GROUPS.map((g) => (
+            <button
+              key={g}
+              onClick={() => setActiveTab(g)}
+              className={cn(
+                'shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition-colors capitalize',
+                activeTab === g
+                  ? 'bg-zinc-700 text-white border-zinc-600'
+                  : 'border-zinc-800 text-zinc-500 hover:text-zinc-300 hover:border-zinc-700',
+              )}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+
+        {/* List */}
+        <div className="flex-1 overflow-y-auto py-1.5 scrollbar-orange">
+          {filteredExercises.length === 0 ? (
+            <p className="text-zinc-600 text-sm text-center py-10">No exercises found</p>
+          ) : (
+            filteredExercises.map((ex) => {
+              const added = addedIds.has(ex.id);
+              const pending = pendingIds.has(ex.id);
+              return (
+                <button
+                  key={ex.id}
+                  onClick={() => !added && !pending && handleAddExercise(ex)}
+                  disabled={added || pending}
+                  className={cn(
+                    'w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors group',
+                    added || pending
+                      ? 'opacity-40 cursor-default'
+                      : 'hover:bg-zinc-800/60 cursor-pointer',
+                  )}
+                >
+                  <div className={cn('w-1.5 h-5 rounded-full shrink-0', MUSCLE_DOT[ex.muscle_group] ?? 'bg-zinc-600')} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-white truncate">{ex.name}</p>
+                    <p className="text-[11px] text-zinc-500 capitalize">{ex.equipment}</p>
+                  </div>
+                  {added ? (
+                    <Check size={13} className="text-red-500 shrink-0" />
+                  ) : (
+                    <Plus size={13} className={cn('shrink-0 text-zinc-600', !pending && 'group-hover:text-red-500 transition-colors')} />
+                  )}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </>
     );
   }
 
-  // ── Builder ───────────────────────────────────────────────────────────────
   return (
-    <div className="px-4 py-6 max-w-lg mx-auto pb-24">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-lg font-bold text-white">{templateName}</h1>
-          <p className="text-zinc-500 text-sm mt-0.5">Add exercises and set targets</p>
-        </div>
+    <div className="h-dvh flex flex-col bg-zinc-950 overflow-hidden">
+
+      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      <header className="shrink-0 border-b border-zinc-800 px-4 lg:px-6 py-4 flex items-center gap-3 lg:gap-4">
         <button
           onClick={() => navigate('/workouts')}
-          className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+          aria-label="Back"
+          className="flex items-center gap-1 text-zinc-500 hover:text-white text-sm transition-colors shrink-0"
         >
-          Done
+          <ArrowLeft size={15} />
+          <span className="hidden sm:inline">Back</span>
         </button>
-      </div>
 
+        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+          <input
+            ref={nameRef}
+            type="text"
+            placeholder={nameError ? 'Name required…' : 'Template name…'}
+            value={templateName}
+            onChange={(e) => { setTemplateName(e.target.value); setNameError(false); }}
+            className={cn(
+              'w-full bg-transparent font-bold text-white focus:outline-none text-base lg:text-lg leading-tight',
+              nameError ? 'placeholder-red-500' : 'placeholder-zinc-600',
+            )}
+          />
+          <input
+            type="text"
+            placeholder="Add a description (optional)"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="w-full bg-transparent text-sm text-zinc-500 placeholder-zinc-700 focus:outline-none"
+          />
+        </div>
+
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className="shrink-0 flex items-center gap-1.5 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+        >
+          <LayoutTemplate size={14} />
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+      </header>
+
+      {/* ── Error banner ─────────────────────────────────────────────────── */}
       {!!error && (
-        <div className="mb-4 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20">
+        <div className="shrink-0 mx-4 lg:mx-6 mt-3 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center justify-between gap-2">
           <p className="text-red-400 text-sm">{formatApiError(error)}</p>
+          <button
+            onClick={() => setError(null)}
+            aria-label="Dismiss"
+            className="text-red-400 hover:text-red-300 transition-colors"
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 
-      <div className="space-y-3">
-        {entries.map((entry) => (
-          <div key={entry.exercise.id} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-orange-500/10 text-orange-500 flex items-center justify-center shrink-0">
-                  <Dumbbell size={13} />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-white">{entry.exercise.name}</p>
-                  <p className="text-[11px] text-zinc-500 capitalize">
-                    {entry.exercise.muscle_group} · {entry.exercise.equipment}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => handleRemoveExercise(entry.exercise.id)}
-                disabled={removingExerciseId === entry.exercise.id}
-                aria-label="Remove exercise"
-                className="p-1.5 rounded-md text-zinc-600 hover:text-red-400 hover:bg-red-400/10 disabled:opacity-40 transition-colors"
-              >
-                <X size={13} />
-              </button>
-            </div>
+      {/* ── Body ─────────────────────────────────────────────────────────── */}
+      <div className="flex-1 flex overflow-hidden">
 
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <label className="block text-[10px] text-zinc-500 mb-1">Target sets</label>
-                <input
-                  type="number"
-                  min={1}
-                  placeholder="—"
-                  value={entry.targetSets}
-                  onChange={(e) =>
-                    setEntries((prev) =>
-                      prev.map((en) =>
-                        en.exercise.id === entry.exercise.id
-                          ? { ...en, targetSets: e.target.value }
-                          : en,
-                      ),
-                    )
-                  }
-                  onBlur={() => handleTargetBlur(entry.exercise.id, entry.targetSets, entry.targetReps)}
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600 tabular-nums"
-                />
-              </div>
-              <div className="flex-1">
-                <label className="block text-[10px] text-zinc-500 mb-1">Target reps</label>
-                <input
-                  type="number"
-                  min={1}
-                  placeholder="—"
-                  value={entry.targetReps}
-                  onChange={(e) =>
-                    setEntries((prev) =>
-                      prev.map((en) =>
-                        en.exercise.id === entry.exercise.id
-                          ? { ...en, targetReps: e.target.value }
-                          : en,
-                      ),
-                    )
-                  }
-                  onBlur={() => handleTargetBlur(entry.exercise.id, entry.targetSets, entry.targetReps)}
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600 tabular-nums"
-                />
-              </div>
-            </div>
+        {/* Left panel: template exercise list */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <div className="px-4 lg:px-6 py-3 border-b border-zinc-800 shrink-0 flex items-center justify-between">
+            <p className="text-xs font-medium text-zinc-500 uppercase tracking-wider">
+              Exercises
+              {entries.length > 0 && (
+                <span className="ml-1.5 text-zinc-600 normal-case font-normal">({entries.length})</span>
+              )}
+            </p>
           </div>
-        ))}
 
-        <button
-          onClick={() => setPickerOpen(true)}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-zinc-700 hover:border-orange-500/50 hover:bg-orange-500/5 text-zinc-500 hover:text-orange-500 text-sm transition-colors"
-        >
-          <Plus size={14} />
-          Add Exercise
-        </button>
-      </div>
+          <div className="flex-1 overflow-y-auto px-4 lg:px-6 py-4 scrollbar-orange">
+            {entries.length === 0 ? (
+              <div className="h-full min-h-48 flex flex-col items-center justify-center text-center gap-3">
+                <div className="w-14 h-14 rounded-2xl bg-zinc-800 flex items-center justify-center text-zinc-600">
+                  <Dumbbell size={22} />
+                </div>
+                <p className="text-sm text-zinc-500">No exercises added yet</p>
+                <p className="text-xs text-zinc-700 hidden lg:block">Browse the library on the right →</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {entries.map((entry) => (
+                  <div
+                    key={entry.teId}
+                    className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-3 hover:border-zinc-700 transition-colors"
+                  >
+                    <div className={cn('w-1 h-7 rounded-full shrink-0', MUSCLE_DOT[entry.exercise.muscle_group] ?? 'bg-zinc-600')} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-white truncate">{entry.exercise.name}</p>
+                      <p className="text-[11px] text-zinc-500 capitalize">
+                        {entry.exercise.muscle_group} · {entry.exercise.equipment}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => handleRemove(entry.teId, entry.exercise.id)}
+                      disabled={pendingIds.has(entry.teId)}
+                      aria-label="Remove exercise"
+                      className="p-1 rounded-md text-zinc-700 hover:text-red-400 hover:bg-red-400/10 disabled:opacity-40 transition-colors"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
-      {/* Exercise picker overlay */}
-      {pickerOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950/95">
-          <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-800">
-            <h2 className="text-sm font-semibold text-white">Add Exercise</h2>
+          {/* Mobile: Add exercise */}
+          <div className="lg:hidden px-4 py-4 border-t border-zinc-800 shrink-0">
             <button
-              onClick={() => { setPickerOpen(false); setExerciseSearch(''); }}
-              aria-label="Close"
-              className="p-1.5 rounded-md text-zinc-400 hover:text-white transition-colors"
+              onClick={() => setPickerOpen(true)}
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-zinc-700 hover:border-red-500/50 hover:bg-red-500/5 text-zinc-500 hover:text-red-500 text-sm transition-colors"
             >
-              <X size={16} />
+              <Plus size={14} />
+              Add Exercise
             </button>
           </div>
+        </div>
 
-          <div className="px-4 py-3 border-b border-zinc-800">
-            <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-              <input
-                autoFocus
-                type="text"
-                placeholder="Search exercises…"
-                value={exerciseSearch}
-                onChange={(e) => setExerciseSearch(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-8 pr-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600"
-              />
-            </div>
+        {/* Right panel: exercise library (desktop only, always visible) */}
+        <div className="hidden lg:flex w-80 xl:w-96 flex-col border-l border-zinc-800 overflow-hidden">
+          <div className="px-4 py-3 border-b border-zinc-800 shrink-0 flex items-center justify-between">
+            <p className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Exercise Library</p>
+            <span className="text-xs text-zinc-700">{filteredExercises.length} shown</span>
           </div>
+          {browserContent()}
+        </div>
 
-          <div className="flex-1 overflow-y-auto px-4 py-2">
-            {filteredExercises.length === 0 ? (
-              <p className="text-zinc-600 text-sm text-center py-8">No exercises found</p>
-            ) : (
-              filteredExercises.map((ex) => (
-                <button
-                  key={ex.id}
-                  onClick={() => handleAddExercise(ex)}
-                  disabled={addingExerciseId === ex.id}
-                  className="w-full flex items-center justify-between px-3 py-3 rounded-xl hover:bg-zinc-800 disabled:opacity-50 transition-colors group text-left"
-                >
-                  <div>
-                    <p className="text-sm text-white group-hover:text-orange-400 transition-colors">
-                      {ex.name}
-                    </p>
-                    <p className="text-[11px] text-zinc-500 capitalize mt-0.5">
-                      {ex.muscle_group} · {ex.equipment}
-                    </p>
-                  </div>
-                  <Plus size={14} className="text-zinc-600 group-hover:text-orange-500 transition-colors shrink-0" />
-                </button>
-              ))
-            )}
+      </div>
+
+      {/* ── Mobile bottom sheet ───────────────────────────────────────────── */}
+      {pickerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div
+            className="absolute inset-0 bg-black/60"
+            onClick={() => { setPickerOpen(false); setExerciseSearch(''); }}
+          />
+          <div className="absolute bottom-0 left-0 right-0 bg-zinc-950 border-t border-zinc-800 rounded-t-2xl flex flex-col max-h-[85dvh]">
+            {/* Sheet drag handle */}
+            <div className="w-10 h-1 bg-zinc-700 rounded-full mx-auto mt-3 mb-1 shrink-0" />
+            <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 shrink-0">
+              <h2 className="text-sm font-semibold text-white">Add Exercise</h2>
+              <button
+                onClick={() => { setPickerOpen(false); setExerciseSearch(''); }}
+                aria-label="Close"
+                className="p-1.5 rounded-md text-zinc-400 hover:text-white transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            {browserContent()}
           </div>
         </div>
       )}

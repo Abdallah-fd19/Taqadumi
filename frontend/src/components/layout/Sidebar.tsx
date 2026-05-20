@@ -34,7 +34,7 @@ export default function Sidebar() {
     <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-zinc-900 border-r border-zinc-800 h-dvh sticky top-0">
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-5 h-16 border-b border-zinc-800">
-        <div className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center shrink-0">
+        <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center shrink-0">
           <span className="text-white font-black text-sm">G</span>
         </div>
         <span className="text-white font-bold text-lg tracking-tight">GainTrack</span>
@@ -61,7 +61,7 @@ export default function Sidebar() {
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-orange-500/10 text-orange-500'
+                    ? 'bg-red-500/10 text-red-500'
                     : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
                 }`
               }
@@ -93,7 +93,7 @@ export default function Sidebar() {
 
       {/* User info */}
       <div className="px-4 py-4 border-t border-zinc-800 flex items-center gap-3">
-        <div className="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center shrink-0">
+        <div className="w-8 h-8 rounded-full bg-red-500 flex items-center justify-center shrink-0">
           <span className="text-white font-bold text-xs uppercase">
             {user?.username?.[0] ?? '?'}
           </span>

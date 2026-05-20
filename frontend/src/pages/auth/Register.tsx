@@ -70,9 +70,9 @@ export default function Register() {
   return (
     <div className="min-h-dvh bg-zinc-950 flex">
       {/* Left brand panel — desktop only */}
-      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 bg-gradient-to-br from-zinc-900 to-zinc-950 border-r border-orange-600">
+      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 bg-gradient-to-br from-zinc-900 to-zinc-950 border-r border-red-600">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center">
+          <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
             <span className="text-white font-black text-sm">G</span>
           </div>
           <span className="text-white font-bold text-xl tracking-tight">GainTrack</span>
@@ -93,7 +93,7 @@ export default function Register() {
         <div className="w-full max-w-md">
           {/* Mobile logo */}
           <div className="flex items-center gap-2.5 mb-10 lg:hidden">
-            <div className="w-8 h-8 bg-orange-500 rounded-lg flex items-center justify-center">
+            <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
               <span className="text-white font-black text-sm">G</span>
             </div>
             <span className="text-white font-bold text-xl tracking-tight">GainTrack</span>
@@ -115,7 +115,7 @@ export default function Register() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className={`w-full bg-zinc-800 border text-white rounded-lg px-4 py-3 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition ${errors.email ? 'border-red-500' : 'border-zinc-700'}`}
+                className={`w-full bg-zinc-800 border text-white rounded-lg px-4 py-3 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition ${errors.email ? 'border-red-500' : 'border-zinc-700'}`}
               />
               {errors.email && <p className="text-red-400 text-xs mt-1.5">{errors.email}</p>}
             </div>
@@ -132,7 +132,7 @@ export default function Register() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="johndoe"
-                className={`w-full bg-zinc-800 border text-white rounded-lg px-4 py-3 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition ${errors.username ? 'border-red-500' : 'border-zinc-700'}`}
+                className={`w-full bg-zinc-800 border text-white rounded-lg px-4 py-3 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition ${errors.username ? 'border-red-500' : 'border-zinc-700'}`}
               />
               {errors.username && <p className="text-red-400 text-xs mt-1.5">{errors.username}</p>}
             </div>
@@ -150,7 +150,7 @@ export default function Register() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className={`w-full bg-zinc-800 border text-white rounded-lg px-4 py-3 pr-11 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition ${errors.password ? 'border-red-500' : 'border-zinc-700'}`}
+                  className={`w-full bg-zinc-800 border text-white rounded-lg px-4 py-3 pr-11 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition ${errors.password ? 'border-red-500' : 'border-zinc-700'}`}
                 />
                 <button
                   type="button"
@@ -177,7 +177,7 @@ export default function Register() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-4 py-3 pr-11 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition"
+                  className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-4 py-3 pr-11 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition"
                 />
                 <button
                   type="button"
@@ -199,7 +199,7 @@ export default function Register() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold rounded-lg px-4 py-3 text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full bg-red-500 hover:bg-red-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold rounded-lg px-4 py-3 text-sm flex items-center justify-center gap-2 transition cursor-pointer"
             >
               {loading && <Loader2 size={16} className="animate-spin" />}
               {loading ? 'Creating account…' : 'Create account'}
@@ -208,7 +208,7 @@ export default function Register() {
 
           <p className="text-zinc-500 text-sm text-center mt-6">
             Already have an account?{' '}
-            <Link to="/login" className="text-orange-500 hover:text-orange-400 font-medium transition">
+            <Link to="/login" className="text-red-500 hover:text-red-400 font-medium transition">
               Sign in
             </Link>
           </p>

@@ -19,7 +19,7 @@ export default function BottomNav() {
             to={to}
             className={({ isActive }) =>
               `flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-xs font-medium transition-colors ${
-                isActive ? 'text-orange-500' : 'text-zinc-500 hover:text-zinc-300'
+                isActive ? 'text-red-500' : 'text-zinc-500 hover:text-zinc-300'
               }`
             }
           >
