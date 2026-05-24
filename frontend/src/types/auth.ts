@@ -25,6 +25,10 @@ export interface AuthResponse {
   refresh: string;
 }
 
+export interface RegisterResponse {
+  detail: string;
+}
+
 export interface LoginCredentials {
   email: string;
   password: string;

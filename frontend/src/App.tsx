@@ -3,6 +3,7 @@ import { useAuthStore } from './stores/authStore';
 import { ToastProvider } from './components/ui/Toast';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
+import VerifyEmail from './pages/auth/VerifyEmail';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 import AppLayout from './components/layout/AppLayout';
 import Dashboard from './pages/dashboard/Dashboard';
@@ -28,6 +29,7 @@ export default function App() {
           path="/register"
           element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <Register />}
         />
+        <Route path="/verify-email" element={<VerifyEmail />} />
 
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>

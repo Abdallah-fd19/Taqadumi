@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Plus, Dumbbell, X, Search,
-  Check, LayoutTemplate,
+  Check, LayoutTemplate, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import {
   createTemplate,
@@ -32,6 +32,7 @@ interface Entry {
 }
 
 const MUSCLE_GROUPS = ['all', 'chest', 'back', 'shoulders', 'arms', 'legs', 'core', 'cardio'] as const;
+const PICKER_PAGE_SIZE = 8;
 type MuscleFilter = (typeof MUSCLE_GROUPS)[number];
 
 const MUSCLE_DOT: Record<string, string> = {
@@ -60,17 +61,40 @@ export default function TemplateBuilder() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
   const [exerciseSearch, setExerciseSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [activeTab, setActiveTab] = useState<MuscleFilter>('all');
+  const [pickerPage, setPickerPage] = useState(1);
+  const [pickerCount, setPickerCount] = useState(0);
+  const [pickerLoading, setPickerLoading] = useState(false);
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
   const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(exerciseSearch), 1000);
+    return () => clearTimeout(t);
+  }, [exerciseSearch]);
+
+  useEffect(() => {
+    setPickerPage(1);
+  }, [debouncedSearch, activeTab]);
+
+  useEffect(() => {
     if (!accessToken) return;
-    async function load() {
-      try { setAllExercises(await fetchExercises(accessToken!)); } catch {}
-    }
-    load();
-  }, [accessToken]);
+    setPickerLoading(true);
+    (async () => {
+      try {
+        const res = await fetchExercises(accessToken, {
+          search: debouncedSearch || undefined,
+          muscle_group: activeTab !== 'all' ? activeTab : undefined,
+          page: pickerPage,
+        });
+        setAllExercises(res.results);
+        setPickerCount(res.count);
+      } catch {} finally {
+        setPickerLoading(false);
+      }
+    })();
+  }, [accessToken, debouncedSearch, activeTab, pickerPage]);
 
   function addPending(id: string) {
     setPendingIds((prev) => new Set(prev).add(id));
@@ -142,12 +166,59 @@ export default function TemplateBuilder() {
   }
 
   const addedIds = new Set(entries.map((e) => e.exercise.id));
+  const totalPages = Math.ceil(pickerCount / PICKER_PAGE_SIZE);
 
-  const filteredExercises = allExercises.filter((e) => {
-    const matchSearch = e.name.toLowerCase().includes(exerciseSearch.toLowerCase());
-    const matchTab = activeTab === 'all' || e.muscle_group === activeTab;
-    return matchSearch && matchTab;
-  });
+  function paginationBar() {
+    if (totalPages <= 1) return null;
+
+    const pages: (number | '...')[] = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (pickerPage > 3) pages.push('...');
+      for (let i = Math.max(2, pickerPage - 1); i <= Math.min(totalPages - 1, pickerPage + 1); i++) pages.push(i);
+      if (pickerPage < totalPages - 2) pages.push('...');
+      pages.push(totalPages);
+    }
+
+    return (
+      <div className="flex items-center justify-center gap-0.5 px-4 py-2 border-t border-zinc-800 shrink-0">
+        <button
+          onClick={() => setPickerPage((p) => p - 1)}
+          disabled={pickerPage === 1}
+          className="p-1 rounded text-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-default transition-colors"
+        >
+          <ChevronLeft size={13} />
+        </button>
+        {pages.map((p, i) =>
+          p === '...' ? (
+            <span key={`el-${i}`} className="text-zinc-600 text-xs px-1">…</span>
+          ) : (
+            <button
+              key={p}
+              onClick={() => setPickerPage(p as number)}
+              className={cn(
+                'w-6 h-6 rounded text-xs font-medium transition-colors',
+                pickerPage === p
+                  ? 'bg-red-500 text-white'
+                  : 'text-zinc-500 hover:text-white hover:bg-zinc-800',
+              )}
+            >
+              {p}
+            </button>
+          )
+        )}
+        <button
+          onClick={() => setPickerPage((p) => p + 1)}
+          disabled={pickerPage === totalPages}
+          className="p-1 rounded text-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-default transition-colors"
+        >
+          <ChevronRight size={13} />
+        </button>
+      </div>
+    );
+  }
 
   // Shared browser JSX — rendered as a plain function (no hooks) to avoid re-mount
   function browserContent() {
@@ -187,10 +258,12 @@ export default function TemplateBuilder() {
 
         {/* List */}
         <div className="flex-1 overflow-y-auto py-1.5 scrollbar-orange">
-          {filteredExercises.length === 0 ? (
+          {pickerLoading ? (
+            <p className="text-zinc-600 text-sm text-center py-10">Loading…</p>
+          ) : allExercises.length === 0 ? (
             <p className="text-zinc-600 text-sm text-center py-10">No exercises found</p>
           ) : (
-            filteredExercises.map((ex) => {
+            allExercises.map((ex) => {
               const added = addedIds.has(ex.id);
               const pending = pendingIds.has(ex.id);
               return (
@@ -220,6 +293,8 @@ export default function TemplateBuilder() {
             })
           )}
         </div>
+
+        {paginationBar()}
       </>
     );
   }
@@ -350,7 +425,7 @@ export default function TemplateBuilder() {
         <div className="hidden lg:flex w-80 xl:w-96 flex-col border-l border-zinc-800 overflow-hidden">
           <div className="px-4 py-3 border-b border-zinc-800 shrink-0 flex items-center justify-between">
             <p className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Exercise Library</p>
-            <span className="text-xs text-zinc-700">{filteredExercises.length} shown</span>
+            <span className="text-xs text-zinc-700">{pickerCount} found</span>
           </div>
           {browserContent()}
         </div>

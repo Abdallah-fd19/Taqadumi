@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import { register } from '../../api/auth';
-import { useAuthStore } from '../../stores/authStore';
 
 interface FieldErrors {
   email?: string;
@@ -12,9 +11,6 @@ interface FieldErrors {
 }
 
 export default function Register() {
-  const navigate = useNavigate();
-  const setAuth = useAuthStore((s) => s.setAuth);
-
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -23,6 +19,7 @@ export default function Register() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   function validate() {
     const next: FieldErrors = {};
@@ -47,9 +44,8 @@ export default function Register() {
     if (!validate()) return;
     setLoading(true);
     try {
-      const data = await register({ email, username, password });
-      setAuth(data.user, data.access, data.refresh);
-      navigate('/dashboard');
+      await register({ email, username, password });
+      setSubmitted(true);
     } catch (err) {
       if (err && typeof err === 'object') {
         const apiErrors = err as Record<string, string[]>;
@@ -67,31 +63,61 @@ export default function Register() {
     }
   }
 
+  const brandPanel = (
+    <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 bg-gradient-to-br from-zinc-900 to-zinc-950 border-r border-red-600">
+      <div className="flex items-center gap-2.5">
+        <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
+          <span className="text-white font-black text-sm">G</span>
+        </div>
+        <span className="text-white font-bold text-xl tracking-tight">GainTrack</span>
+      </div>
+      <div>
+        <h1 className="text-5xl font-bold text-white leading-tight mb-5">
+          Your gains start<br />here.
+        </h1>
+        <p className="text-zinc-400 text-lg leading-relaxed max-w-sm">
+          Join thousands of athletes tracking workouts, nutrition, and personal records — all in one place.
+        </p>
+      </div>
+      <p className="text-zinc-700 text-sm">© 2026 GainTrack</p>
+    </div>
+  );
+
+  if (submitted) {
+    return (
+      <div className="min-h-dvh bg-zinc-950 flex">
+        {brandPanel}
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="w-full max-w-md text-center">
+            <div className="w-16 h-16 bg-red-500/10 rounded-2xl flex items-center justify-center mx-auto mb-6">
+              <Mail size={28} className="text-red-500" />
+            </div>
+            <h2 className="text-2xl font-bold text-white mb-2">Check your email</h2>
+            <p className="text-zinc-400 text-sm mb-2">
+              We sent a verification link to
+            </p>
+            <p className="text-white font-medium mb-6">{email}</p>
+            <p className="text-zinc-500 text-sm">
+              Click the link in the email to activate your account. If you don't see it, check your spam folder.
+            </p>
+            <p className="text-zinc-600 text-sm mt-8">
+              Already verified?{' '}
+              <Link to="/login" className="text-red-500 hover:text-red-400 font-medium transition">
+                Sign in
+              </Link>
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-zinc-950 flex">
-      {/* Left brand panel — desktop only */}
-      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 bg-gradient-to-br from-zinc-900 to-zinc-950 border-r border-red-600">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
-            <span className="text-white font-black text-sm">G</span>
-          </div>
-          <span className="text-white font-bold text-xl tracking-tight">GainTrack</span>
-        </div>
-        <div>
-          <h1 className="text-5xl font-bold text-white leading-tight mb-5">
-            Your gains start<br />here.
-          </h1>
-          <p className="text-zinc-400 text-lg leading-relaxed max-w-sm">
-            Join thousands of athletes tracking workouts, nutrition, and personal records — all in one place.
-          </p>
-        </div>
-        <p className="text-zinc-700 text-sm">© 2026 GainTrack</p>
-      </div>
+      {brandPanel}
 
-      {/* Right form panel */}
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-md">
-          {/* Mobile logo */}
           <div className="flex items-center gap-2.5 mb-10 lg:hidden">
             <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
               <span className="text-white font-black text-sm">G</span>
@@ -104,9 +130,7 @@ export default function Register() {
 
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-zinc-300 mb-1.5">
-                Email
-              </label>
+              <label htmlFor="email" className="block text-sm font-medium text-zinc-300 mb-1.5">Email</label>
               <input
                 id="email"
                 type="email"
@@ -121,9 +145,7 @@ export default function Register() {
             </div>
 
             <div>
-              <label htmlFor="username" className="block text-sm font-medium text-zinc-300 mb-1.5">
-                Username
-              </label>
+              <label htmlFor="username" className="block text-sm font-medium text-zinc-300 mb-1.5">Username</label>
               <input
                 id="username"
                 type="text"
@@ -138,9 +160,7 @@ export default function Register() {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-zinc-300 mb-1.5">
-                Password
-              </label>
+              <label htmlFor="password" className="block text-sm font-medium text-zinc-300 mb-1.5">Password</label>
               <div className="relative">
                 <input
                   id="password"
@@ -152,12 +172,7 @@ export default function Register() {
                   placeholder="••••••••"
                   className={`w-full bg-zinc-800 border text-white rounded-lg px-4 py-3 pr-11 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition ${errors.password ? 'border-red-500' : 'border-zinc-700'}`}
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition cursor-pointer"
-                >
+                <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition cursor-pointer">
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
@@ -165,9 +180,7 @@ export default function Register() {
             </div>
 
             <div>
-              <label htmlFor="confirm-password" className="block text-sm font-medium text-zinc-300 mb-1.5">
-                Confirm password
-              </label>
+              <label htmlFor="confirm-password" className="block text-sm font-medium text-zinc-300 mb-1.5">Confirm password</label>
               <div className="relative">
                 <input
                   id="confirm-password"
@@ -179,22 +192,13 @@ export default function Register() {
                   placeholder="••••••••"
                   className="w-full bg-zinc-800 border border-zinc-700 text-white rounded-lg px-4 py-3 pr-11 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirm((v) => !v)}
-                  aria-label={showConfirm ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition cursor-pointer"
-                >
+                <button type="button" onClick={() => setShowConfirm((v) => !v)} aria-label={showConfirm ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition cursor-pointer">
                   {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
 
-            {errors.general && (
-              <p role="alert" className="text-red-400 text-sm">
-                {errors.general}
-              </p>
-            )}
+            {errors.general && <p role="alert" className="text-red-400 text-sm">{errors.general}</p>}
 
             <button
               type="submit"
@@ -208,9 +212,7 @@ export default function Register() {
 
           <p className="text-zinc-500 text-sm text-center mt-6">
             Already have an account?{' '}
-            <Link to="/login" className="text-red-500 hover:text-red-400 font-medium transition">
-              Sign in
-            </Link>
+            <Link to="/login" className="text-red-500 hover:text-red-400 font-medium transition">Sign in</Link>
           </p>
         </div>
       </div>

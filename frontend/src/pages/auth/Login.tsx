@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
-import { login } from '../../api/auth';
+import { login, resendVerification } from '../../api/auth';
 import { useAuthStore } from '../../stores/authStore';
 
 export default function Login() {
@@ -14,6 +14,10 @@ export default function Login() {
   const [fieldErrors, setFieldErrors] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const [unverified, setUnverified] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendMessage, setResendMessage] = useState('');
 
   function validate() {
     const errors = { email: '', password: '' };
@@ -28,6 +32,8 @@ export default function Login() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError('');
+    setUnverified(false);
+    setResendMessage('');
     if (!validate()) return;
     setLoading(true);
     try {
@@ -35,9 +41,27 @@ export default function Login() {
       setAuth(data.user, data.access, data.refresh);
       navigate('/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
+      const e = err as Record<string, unknown>;
+      if (e?.detail === 'email_not_verified') {
+        setUnverified(true);
+      } else {
+        setError(typeof e?.detail === 'string' ? e.detail : 'Something went wrong');
+      }
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResend() {
+    setResendLoading(true);
+    setResendMessage('');
+    try {
+      await resendVerification(email);
+      setResendMessage('Verification email sent. Check your inbox.');
+    } catch {
+      setResendMessage('Failed to resend. Please try again.');
+    } finally {
+      setResendLoading(false);
     }
   }
 
@@ -78,9 +102,7 @@ export default function Login() {
 
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-zinc-300 mb-1.5">
-                Email
-              </label>
+              <label htmlFor="email" className="block text-sm font-medium text-zinc-300 mb-1.5">Email</label>
               <input
                 id="email"
                 type="email"
@@ -95,9 +117,7 @@ export default function Login() {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-zinc-300 mb-1.5">
-                Password
-              </label>
+              <label htmlFor="password" className="block text-sm font-medium text-zinc-300 mb-1.5">Password</label>
               <div className="relative">
                 <input
                   id="password"
@@ -121,10 +141,22 @@ export default function Login() {
               {fieldErrors.password && <p className="text-red-400 text-xs mt-1.5">{fieldErrors.password}</p>}
             </div>
 
-            {error && (
-              <p role="alert" className="text-red-400 text-sm">
-                {error}
-              </p>
+            {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
+
+            {unverified && (
+              <div className="rounded-lg bg-yellow-500/10 border border-yellow-500/20 px-4 py-3 space-y-2">
+                <p className="text-yellow-400 text-sm font-medium">Email not verified</p>
+                <p className="text-yellow-400/80 text-xs">Check your inbox for the verification link.</p>
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={resendLoading}
+                  className="text-xs font-medium text-yellow-400 hover:text-yellow-300 underline underline-offset-2 disabled:opacity-50 transition"
+                >
+                  {resendLoading ? 'Sending…' : 'Resend verification email'}
+                </button>
+                {resendMessage && <p className="text-xs text-zinc-400">{resendMessage}</p>}
+              </div>
             )}
 
             <button
@@ -139,9 +171,7 @@ export default function Login() {
 
           <p className="text-zinc-500 text-sm text-center mt-6">
             Don't have an account?{' '}
-            <Link to="/register" className="text-red-500 hover:text-red-400 font-medium transition">
-              Create one
-            </Link>
+            <Link to="/register" className="text-red-500 hover:text-red-400 font-medium transition">Create one</Link>
           </p>
         </div>
       </div>

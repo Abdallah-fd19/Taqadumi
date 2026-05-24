@@ -128,8 +128,16 @@ async function request<T>(token: string, path: string, options: RequestInit = {}
 
 // ── Exercises ──────────────────────────────────────────────────────────────
 
-export async function fetchExercises(token: string): Promise<Exercise[]> {
-  return request(token, '/workouts/exercises/');
+export async function fetchExercises(
+  token: string,
+  params?: { search?: string; muscle_group?: string; page?: number },
+): Promise<PaginatedResponse<Exercise>> {
+  const qs = new URLSearchParams();
+  if (params?.search) qs.set('search', params.search);
+  if (params?.muscle_group) qs.set('muscle_group', params.muscle_group);
+  if (params?.page && params.page > 1) qs.set('page', String(params.page));
+  const query = qs.toString() ? `?${qs}` : '';
+  return request(token, `/workouts/exercises/${query}`);
 }
 
 export async function createExercise(

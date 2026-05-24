@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Plus, Search, Dumbbell, Pencil, Trash2, X, Check, AlertTriangle, ChevronDown } from 'lucide-react';
+import { Plus, Search, Dumbbell, Pencil, Trash2, X, Check, AlertTriangle, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { fetchExercises, createExercise, updateExercise, deleteExercise } from '../../api/workouts';
 import type { Exercise } from '../../api/workouts';
 import { useAuthStore } from '../../stores/authStore';
@@ -56,10 +56,13 @@ export default function ExerciseLibrary() {
   const accessToken = useAuthStore((s) => s.accessToken);
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
 
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<Exercise['muscle_group'] | 'all'>('all');
 
   const [formOpen, setFormOpen] = useState(false);
@@ -76,17 +79,34 @@ export default function ExerciseLibrary() {
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 700);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, muscleFilter]);
+
+  useEffect(() => {
     if (!accessToken) return;
+    setLoading(true);
+    setError(null);
     (async () => {
       try {
-        setExercises(await fetchExercises(accessToken));
+        const res = await fetchExercises(accessToken, {
+          search: debouncedSearch || undefined,
+          muscle_group: muscleFilter !== 'all' ? muscleFilter : undefined,
+          page,
+        });
+        setExercises(res.results);
+        setTotal(res.count);
       } catch (err) {
         setError(err);
       } finally {
         setLoading(false);
       }
     })();
-  }, [accessToken]);
+  }, [accessToken, debouncedSearch, muscleFilter, page]);
 
   function openCreate() {
     setEditingId(null);
@@ -166,13 +186,6 @@ export default function ExerciseLibrary() {
     }
   }
 
-  const filtered = exercises.filter((e) => {
-    if (muscleFilter !== 'all' && e.muscle_group !== muscleFilter) return false;
-    if (search && !e.name.toLowerCase().includes(search.toLowerCase())) return false;
-    return true;
-  });
-
-  const listKey = `${muscleFilter}-${search}`;
 
   return (
     <div className="px-4 py-6 max-w-7xl">
@@ -236,15 +249,15 @@ export default function ExerciseLibrary() {
             <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-12 text-center">
               <p className="text-zinc-500 text-sm">Loading exercises…</p>
             </div>
-          ) : filtered.length === 0 ? (
+          ) : exercises.length === 0 ? (
             <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-12 text-center">
               <Dumbbell size={32} className="text-zinc-700 mx-auto mb-3" />
               <p className="text-zinc-400 font-medium">No exercises found</p>
               <p className="text-zinc-600 text-sm mt-1">Try a different filter or create a new one.</p>
             </div>
           ) : (
-            <div key={listKey} className="space-y-2">
-              {filtered.map((ex, i) => (
+            <div className="space-y-2">
+              {exercises.map((ex: Exercise, i: number) => (
                 <div
                   key={ex.id}
                   style={{ animationDelay: `${i * 40}ms` }}
@@ -326,6 +339,56 @@ export default function ExerciseLibrary() {
               ))}
             </div>
           )}
+
+          {!loading && total > 0 && (() => {
+            const totalPages = Math.ceil(total / 8);
+            if (totalPages <= 1) return null;
+            const pages: (number | '...')[] = [];
+            if (totalPages <= 7) {
+              for (let i = 1; i <= totalPages; i++) pages.push(i);
+            } else {
+              pages.push(1);
+              if (page > 3) pages.push('...');
+              for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) pages.push(i);
+              if (page < totalPages - 2) pages.push('...');
+              pages.push(totalPages);
+            }
+            return (
+              <div className="flex items-center justify-center gap-0.5 mt-4">
+                <button
+                  onClick={() => setPage((p) => p - 1)}
+                  disabled={page === 1}
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-default transition-colors"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                {pages.map((p, i) =>
+                  p === '...' ? (
+                    <span key={`el-${i}`} className="text-zinc-600 text-xs px-1">…</span>
+                  ) : (
+                    <button
+                      key={p}
+                      onClick={() => setPage(p as number)}
+                      className={`w-7 h-7 rounded-lg text-xs font-medium transition-colors ${
+                        page === p
+                          ? 'bg-red-500 text-white'
+                          : 'text-zinc-500 hover:text-white hover:bg-zinc-800'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  )
+                )}
+                <button
+                  onClick={() => setPage((p) => p + 1)}
+                  disabled={page === Math.ceil(total / 8)}
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-default transition-colors"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            );
+          })()}
         </div>
 
         {/* ── Right: form ── */}
