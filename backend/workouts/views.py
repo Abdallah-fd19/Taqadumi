@@ -12,9 +12,22 @@ class ExerciseListCreateView(APIView):
 
     # /exercises/
     def get(self, request):
-        exercises = Exercise.objects.all()
-        serializer = ExerciseSerializer(exercises, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        exercises = Exercise.objects.order_by('name')
+
+        search_name = request.query_params.get("search", "").strip()
+        if search_name:
+            exercises = exercises.filter(name__icontains=search_name)
+            
+        muscle_group_filter = request.query_params.get("muscle_group", "").strip()
+        if muscle_group_filter:
+            exercises = exercises.filter(muscle_group=muscle_group_filter)
+            
+        paginator = PageNumberPagination()
+        paginator.page_size = 8
+        paginated_qs = paginator.paginate_queryset(exercises, request)
+        serializer = ExerciseSerializer(paginated_qs, many=True)
+        return paginator.get_paginated_response(serializer.data)
+    
     # /exercises/
     def post(self, request):
         serializer = ExerciseSerializer(data=request.data)
