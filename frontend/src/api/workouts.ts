@@ -1,4 +1,4 @@
-const BASE_URL = 'http://localhost:8000';
+import { request } from './client';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -100,30 +100,6 @@ export interface TemplateExercise {
   target_reps: number | null;
   target_weight_kg: string | null;
   notes: string | null;
-}
-
-// ── Shared request helper ──────────────────────────────────────────────────
-
-async function request<T>(token: string, path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...options.headers,
-    },
-  });
-  if (!res.ok) {
-    let err: unknown;
-    try {
-      err = await res.json();
-    } catch {
-      err = { detail: `${res.status} ${res.statusText}` };
-    }
-    throw err;
-  }
-  if (res.status === 204) return undefined as T;
-  return res.json();
 }
 
 // ── Exercises ──────────────────────────────────────────────────────────────

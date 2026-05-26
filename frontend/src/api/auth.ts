@@ -1,6 +1,7 @@
 import type { AuthResponse, LoginCredentials, RegisterCredentials, RegisterResponse } from '../types/auth';
+import { BASE_URL, request } from './client';
 
-const BASE_URL = 'http://localhost:8000';
+
 
 export async function login(credentials: LoginCredentials): Promise<AuthResponse> {
   const res = await fetch(`${BASE_URL}/users/login/`, {
@@ -53,25 +54,35 @@ export interface ProfileUpdatePayload {
   is_public?: boolean;
 }
 
-export async function fetchMe(token: string) {
-  const res = await fetch(`${BASE_URL}/users/me/`, {
-    headers: { Authorization: `Bearer ${token}` },
+export async function requestPasswordReset(email: string): Promise<void> {
+  const res = await fetch(`${BASE_URL}/users/password-reset/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
   });
   const data = await res.json();
   if (!res.ok) throw data;
-  return data as { user: import('../types/auth').User; profile: Record<string, any> };
+}
+
+export async function confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+  const res = await fetch(`${BASE_URL}/users/password-reset/confirm/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw data;
+}
+
+export async function fetchMe(token: string) {
+  return request<{ user: import('../types/auth').User; profile: Record<string, any> }>(
+    token, '/users/me/',
+  );
 }
 
 export async function updateProfile(token: string, payload: ProfileUpdatePayload) {
-  const res = await fetch(`${BASE_URL}/users/me/`, {
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(payload),
-  });
-  const data = await res.json();
-  if (!res.ok) throw data;
-  return data;
+  return request<{ user: import('../types/auth').User; profile: Record<string, any> }>(
+    token, '/users/me/', { method: 'PATCH', body: JSON.stringify(payload) },
+  );
 }
+
