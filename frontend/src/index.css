@@ -20,22 +20,36 @@
   --color-ring: #f97316;
 }
 
-:root{
+:root {
   scrollbar-width: thin;
-  scrollbar-color: #f97316 #27272a;
+  scrollbar-color: #ef4444 #27272a;
 }
 
-.scrollbar-orange {
-  scrollbar-width: none;
-  scrollbar-color: #f97316 #27272a;
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: #27272a;
+}
+::-webkit-scrollbar-thumb {
+  background: #ef4444;
+  border-radius: 9999px;
 }
 
-.scrollbar-orange::-webkit-scrollbar-track {
+.scrollbar-red {
+  scrollbar-width: thin;
+  scrollbar-color: #ef4444 #27272a;
+}
+
+.scrollbar-red::-webkit-scrollbar {
+  width: 4px;
+}
+.scrollbar-red::-webkit-scrollbar-track {
   background: #27272a;
   border-radius: 9999px;
 }
-.scrollbar-orange::-webkit-scrollbar-thumb {
-  background: #f97316;
+.scrollbar-red::-webkit-scrollbar-thumb {
+  background: #ef4444;
   border-radius: 9999px;
 }
 

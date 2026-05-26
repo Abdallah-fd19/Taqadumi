@@ -42,3 +42,36 @@ export async function resendVerification(email: string): Promise<void> {
     throw data;
   }
 }
+
+export interface ProfileUpdatePayload {
+  display_name?: string;
+  bio?: string;
+  height_cm?: number | null;
+  weight_kg?: number | null;
+  date_of_birth?: string | null;
+  gender?: string | null;
+  is_public?: boolean;
+}
+
+export async function fetchMe(token: string) {
+  const res = await fetch(`${BASE_URL}/users/me/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json();
+  if (!res.ok) throw data;
+  return data as { user: import('../types/auth').User; profile: Record<string, any> };
+}
+
+export async function updateProfile(token: string, payload: ProfileUpdatePayload) {
+  const res = await fetch(`${BASE_URL}/users/me/`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw data;
+  return data;
+}

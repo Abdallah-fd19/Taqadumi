@@ -10,8 +10,8 @@ export interface Profile {
   display_name: string;
   bio: string | null;
   avatar: string | null;
-  height_cm: string | null;
-  weight_kg: string | null;
+  height_cm: number | null;
+  weight_kg: number | null;
   date_of_birth: string | null;
   gender: 'male' | 'female' | null;
   is_public: boolean;

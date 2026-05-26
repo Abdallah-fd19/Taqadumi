@@ -31,7 +31,7 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-zinc-900 border-r border-zinc-800 h-dvh sticky top-0">
+    <aside className="hidden lg:flex flex-col w-70 shrink-0 bg-zinc-900 border-r border-zinc-800 h-dvh sticky top-0">
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-5 h-16 border-b border-zinc-800">
         <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center shrink-0">
@@ -46,9 +46,9 @@ export default function Sidebar() {
           soon ? (
             <div
               key={to}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-zinc-700 cursor-not-allowed select-none"
+              className="flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium text-zinc-700 cursor-not-allowed select-none"
             >
-              <Icon size={18} />
+              <Icon size={20} />
               <span>{label}</span>
               <span className="ml-auto text-[10px] bg-zinc-800 text-zinc-600 px-1.5 py-0.5 rounded font-medium">
                 Soon
@@ -59,14 +59,14 @@ export default function Sidebar() {
               key={to}
               to={to}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                `flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-red-500/10 text-red-500'
                     : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
                 }`
               }
             >
-              <Icon size={18} />
+              <Icon size={20} />
               {label}
             </NavLink>
           )
@@ -75,8 +75,8 @@ export default function Sidebar() {
 
       {/* Settings + logout */}
       <div className="px-3 pb-4 space-y-0.5 border-t border-zinc-800 pt-3">
-        <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-zinc-700 cursor-not-allowed select-none">
-          <Settings size={18} />
+        <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium text-zinc-700 cursor-not-allowed select-none">
+          <Settings size={20} />
           <span>Settings</span>
           <span className="ml-auto text-[10px] bg-zinc-800 text-zinc-600 px-1.5 py-0.5 rounded font-medium">
             Soon
@@ -84,15 +84,22 @@ export default function Sidebar() {
         </div>
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-red-400 hover:bg-zinc-800 transition-colors cursor-pointer"
+          className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium text-zinc-400 hover:text-red-400 hover:bg-zinc-800 transition-colors cursor-pointer"
         >
-          <LogOut size={18} />
+          <LogOut size={20} />
           Sign out
         </button>
       </div>
 
-      {/* User info */}
-      <div className="px-4 py-4 border-t border-zinc-800 flex items-center gap-3">
+      {/* User info → profile link */}
+      <NavLink
+        to="/profile"
+        className={({ isActive }) =>
+          `px-4 py-4 border-t border-zinc-800 flex items-center gap-3 transition-colors ${
+            isActive ? 'bg-red-500/10' : 'hover:bg-zinc-800'
+          }`
+        }
+      >
         <div className="w-8 h-8 rounded-full bg-red-500 flex items-center justify-center shrink-0">
           <span className="text-white font-bold text-xs uppercase">
             {user?.username?.[0] ?? '?'}
@@ -102,7 +109,7 @@ export default function Sidebar() {
           <p className="text-sm font-medium text-white truncate">{user?.username}</p>
           <p className="text-xs text-zinc-500 truncate">{user?.email}</p>
         </div>
-      </div>
+      </NavLink>
     </aside>
   );
 }

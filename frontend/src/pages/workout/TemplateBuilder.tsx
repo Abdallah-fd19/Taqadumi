@@ -67,6 +67,7 @@ export default function TemplateBuilder() {
   const [pickerCount, setPickerCount] = useState(0);
   const [pickerLoading, setPickerLoading] = useState(false);
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+  const [isAdding, setIsAdding] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
@@ -127,15 +128,13 @@ export default function TemplateBuilder() {
   }
 
   async function handleAddExercise(exercise: Exercise) {
-    if (!accessToken) return;
+    if (!accessToken || isAdding) return;
     const tid = await ensureTemplate();
     if (!tid) return;
+    setIsAdding(true);
     addPending(exercise.id);
     try {
-      const te = await addTemplateExercise(accessToken, tid, {
-        exercise_id: exercise.id,
-        order: entries.length,
-      });
+      const te = await addTemplateExercise(accessToken, tid, { exercise_id: exercise.id });
       setEntries((prev) => [...prev, { teId: te.id, exercise: te.exercise }]);
       setPickerOpen(false);
       setExerciseSearch('');
@@ -143,6 +142,7 @@ export default function TemplateBuilder() {
       setError(err);
     } finally {
       removePending(exercise.id);
+      setIsAdding(false);
     }
   }
 
@@ -257,7 +257,7 @@ export default function TemplateBuilder() {
         </div>
 
         {/* List */}
-        <div className="flex-1 overflow-y-auto py-1.5 scrollbar-orange">
+        <div className="flex-1 overflow-y-auto py-1.5 scrollbar-red">
           {pickerLoading ? (
             <p className="text-zinc-600 text-sm text-center py-10">Loading…</p>
           ) : allExercises.length === 0 ? (
@@ -269,8 +269,8 @@ export default function TemplateBuilder() {
               return (
                 <button
                   key={ex.id}
-                  onClick={() => !added && !pending && handleAddExercise(ex)}
-                  disabled={added || pending}
+                  onClick={() => !added && !pending && !isAdding && handleAddExercise(ex)}
+                  disabled={added || pending || isAdding}
                   className={cn(
                     'w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors group',
                     added || pending
@@ -372,7 +372,7 @@ export default function TemplateBuilder() {
             </p>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-4 lg:px-6 py-4 scrollbar-orange">
+          <div className="flex-1 overflow-y-auto px-4 lg:px-6 py-4 scrollbar-red">
             {entries.length === 0 ? (
               <div className="h-full min-h-48 flex flex-col items-center justify-center text-center gap-3">
                 <div className="w-14 h-14 rounded-2xl bg-zinc-800 flex items-center justify-center text-zinc-600">

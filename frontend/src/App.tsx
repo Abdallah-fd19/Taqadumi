@@ -13,6 +13,7 @@ import WorkoutDetail from './pages/workout/WorkoutDetail';
 import TemplateBuilder from './pages/workout/TemplateBuilder';
 import Templates from './pages/workout/Templates';
 import ExerciseLibrary from './pages/exercises/ExerciseLibrary';
+import Profile from './pages/profile/Profile';
 
 export default function App() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -40,6 +41,7 @@ export default function App() {
             <Route path="/workouts/templates/new" element={<TemplateBuilder />} />
             <Route path="/workouts/:id" element={<WorkoutDetail />} />
             <Route path="/exercises" element={<ExerciseLibrary />} />
+            <Route path="/profile" element={<Profile />} />
           </Route>
         </Route>
 

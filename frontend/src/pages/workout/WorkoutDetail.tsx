@@ -215,15 +215,6 @@ export default function WorkoutDetail() {
           })}
         </div>
       )}
-
-      {/* Log again CTA */}
-      <Link
-        to="/workouts/new"
-        className="mt-4 flex items-center justify-between w-full px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-700 transition-colors group"
-      >
-        <span className="text-sm text-zinc-400 group-hover:text-white transition-colors">Log this workout again</span>
-        <ChevronRight size={14} className="text-zinc-600 group-hover:text-zinc-400 transition-colors" />
-      </Link>
     </div>
   );
 }

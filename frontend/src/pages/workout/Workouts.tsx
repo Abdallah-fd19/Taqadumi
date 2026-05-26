@@ -173,9 +173,28 @@ export default function Workout() {
         </Link>
       </div>
 
+      {/* Mobile-only: horizontal template strip */}
+      {templates.length > 0 && (
+        <div className="lg:hidden mb-4 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex gap-2 pb-1 w-max">
+            {templates.map((t) => (
+              <Link
+                key={t.id}
+                to={`/workouts/new?template=${t.id}`}
+                className="flex items-center gap-2 shrink-0 px-3 py-2 rounded-lg bg-zinc-800 border border-zinc-700 text-sm text-zinc-300 hover:text-white hover:border-zinc-600 transition-colors"
+              >
+                <Dumbbell size={13} className="text-red-500 shrink-0" />
+                <span className="max-w-35 truncate">{t.name}</span>
+                <Play size={11} className="text-red-500 shrink-0 fill-current" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="grid lg:grid-cols-[1fr_272px] gap-6 items-start">
         {/* ── Left column ── */}
-        <div>
+        <div className='min-w-80'>
 
           {/* Date filter */}
           <div className="mb-4 bg-zinc-900 border border-zinc-800 rounded-xl p-3 space-y-2.5">
@@ -357,8 +376,8 @@ export default function Workout() {
           )}
         </div>
 
-        {/* ── Right panel ── */}
-        <div className="space-y-4">
+        {/* ── Right panel (desktop only) ── */}
+        <div className="hidden lg:block space-y-4">
           {/* Quick start */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
             <h2 className="text-sm font-semibold text-white mb-3">Quick start</h2>

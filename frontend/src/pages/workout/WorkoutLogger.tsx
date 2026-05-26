@@ -80,6 +80,8 @@ export default function WorkoutLogger() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
   const [exerciseSearch, setExerciseSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [pickerLoading, setPickerLoading] = useState(false);
   const [addingExerciseId, setAddingExerciseId] = useState<string | null>(null);
 
   const [pendingSets, setPendingSets] = useState<Record<string, PendingSet>>({});
@@ -122,6 +124,20 @@ export default function WorkoutLogger() {
     })();
   }, [accessToken, searchParams]);
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(exerciseSearch), 400);
+    return () => clearTimeout(t);
+  }, [exerciseSearch]);
+
+  useEffect(() => {
+    if (!pickerOpen || !accessToken) return;
+    setPickerLoading(true);
+    fetchExercises(accessToken, { search: debouncedSearch || undefined })
+      .then((res) => setAllExercises(res.results))
+      .catch(() => {})
+      .finally(() => setPickerLoading(false));
+  }, [pickerOpen, debouncedSearch, accessToken]);
+
   async function handleStart() {
     if (!accessToken) return;
     setStarting(true);
@@ -133,23 +149,16 @@ export default function WorkoutLogger() {
       });
       setSessionId(session.id);
 
-      const [_, addedExercises] = await Promise.all([
-        fetchExercises(accessToken).then(setAllExercises).catch(() => {}),
-        (async () => {
-          const added: ActiveExercise[] = [];
-          for (const te of templateExercises) {
-            try {
-              const se = await addSessionExercise(accessToken, session.id, {
-                exercise_id: te.exercise.id,
-                order: te.order,
-              });
-              added.push({ seId: se.id, exercise: se.exercise, sets: se.sets });
-            } catch { /* skip failed exercises */ }
-          }
-          return added;
-        })(),
-      ]);
-      setExercises(addedExercises);
+      const added: ActiveExercise[] = [];
+      for (const te of templateExercises) {
+        try {
+          const se = await addSessionExercise(accessToken, session.id, {
+            exercise_id: te.exercise.id,
+          });
+          added.push({ seId: se.id, exercise: se.exercise, sets: se.sets });
+        } catch { /* skip failed exercises */ }
+      }
+      setExercises(added);
       setPhase('active');
     } catch (err) {
       setError(err);
@@ -164,7 +173,6 @@ export default function WorkoutLogger() {
     try {
       const se = await addSessionExercise(accessToken, sessionId, {
         exercise_id: exercise.id,
-        order: exercises.length,
       });
       setExercises((prev) => [...prev, { seId: se.id, exercise: se.exercise, sets: se.sets }]);
       setPickerOpen(false);
@@ -252,12 +260,7 @@ export default function WorkoutLogger() {
   const animatedVolume  = useCountUp(Math.round(totalVolume),  700, phase === 'summary' && summaryStep === 3);
 
   const addedExerciseIds = new Set(exercises.map((e) => e.exercise.id));
-
-  const filteredExercises = allExercises.filter(
-    (e) =>
-      !addedExerciseIds.has(e.id) &&
-      e.name.toLowerCase().includes(exerciseSearch.toLowerCase()),
-  );
+  const filteredExercises = allExercises.filter((e) => !addedExerciseIds.has(e.id));
 
   // ── Summary ────────────────────────────────────────────────────────────────
   if (phase === 'summary') {
@@ -591,7 +594,9 @@ export default function WorkoutLogger() {
           </div>
 
           <div className="flex-1 overflow-y-auto px-4 py-2">
-            {filteredExercises.length === 0 ? (
+            {pickerLoading ? (
+              <p className="text-zinc-600 text-sm text-center py-8">Loading…</p>
+            ) : filteredExercises.length === 0 ? (
               <p className="text-zinc-600 text-sm text-center py-8">No exercises found</p>
             ) : (
               filteredExercises.map((ex) => (

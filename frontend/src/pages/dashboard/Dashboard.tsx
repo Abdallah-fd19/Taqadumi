@@ -4,22 +4,32 @@ import { CircleCheckBig } from '../../components/animate-ui/icons/circle-check-b
 import { Link } from 'react-router-dom';
 import { type DayButton } from 'react-day-picker';
 import { useAuthStore } from '../../stores/authStore';
-import MuscleHeatmap from '../../components/ui/MuscleHeatmap';
+import { RadarChart, PolarGrid, PolarAngleAxis, Radar, ResponsiveContainer, Tooltip } from 'recharts';
 import { Calendar } from '../../components/ui/calendar';
 import { cn } from '../../lib/utils';
 import { fetchSessions, fetchTemplates, type WorkoutSession, type WorkoutTemplate } from '../../api/workouts';
 
-const muscleActivity = [
-  { id: 'front-deltoids' as const, label: 'Shoulders', daysAgo: 0 },
-  { id: 'chest'          as const, label: 'Chest',     daysAgo: 0 },
-  { id: 'triceps'        as const, label: 'Triceps',   daysAgo: 0 },
-  { id: 'biceps'         as const, label: 'Biceps',    daysAgo: 1 },
-  { id: 'forearm'        as const, label: 'Forearms',  daysAgo: 1 },
-  { id: 'quadriceps'     as const, label: 'Quads',     daysAgo: 3 },
-  { id: 'calves'         as const, label: 'Calves',    daysAgo: 3 },
-  { id: 'obliques'       as const, label: 'Obliques',  daysAgo: 7 },
-  { id: 'abs'            as const, label: 'Abs',       daysAgo: 7 },
-];
+const RADAR_GROUPS = [
+  { muscle: 'Chest',     key: 'chest'     },
+  { muscle: 'Back',      key: 'back'      },
+  { muscle: 'Shoulders', key: 'shoulders' },
+  { muscle: 'Arms',      key: 'arms'      },
+  { muscle: 'Legs',      key: 'legs'      },
+  { muscle: 'Core',      key: 'core'      },
+] as const;
+
+function MuscleTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: { muscle: string; daysAgo: number } }> }) {
+  if (!active || !payload?.length) return null;
+  const { muscle, daysAgo } = payload[0].payload;
+  const status = daysAgo <= 1 ? 'Recovering' : daysAgo <= 3 ? 'Healing' : daysAgo <= 6 ? 'Rested' : 'Untrained';
+  const when = daysAgo === 0 ? 'Today' : daysAgo === 1 ? 'Yesterday' : daysAgo >= 8 ? 'No recent data' : `${daysAgo}d ago`;
+  return (
+    <div className="bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-xs shadow-xl">
+      <p className="font-semibold text-white">{muscle}</p>
+      <p className="text-zinc-400 mt-0.5">{status} · {when}</p>
+    </div>
+  );
+}
 
 function greeting() {
   const h = new Date().getHours();
@@ -171,6 +181,21 @@ export default function Dashboard() {
     return Math.round(total / finished.length);
   }, [weekSessions]);
 
+  const radarData = useMemo(() => {
+    const now = Date.now();
+    return RADAR_GROUPS.map(({ muscle, key }) => {
+      let latestMs = 0;
+      for (const session of sessions) {
+        if (session.session_exercises.some((se) => se.exercise.muscle_group === key)) {
+          const ms = new Date(session.started_at).getTime();
+          if (ms > latestMs) latestMs = ms;
+        }
+      }
+      const daysAgo = latestMs === 0 ? 8 : Math.floor((now - latestMs) / (1000 * 60 * 60 * 24));
+      return { muscle, daysAgo, value: Math.max(0, 7 - daysAgo) };
+    });
+  }, [sessions]);
+
   const workoutDateStrings = useMemo(
     () => new Set(sessions.map((w) => {
       const d = new Date(w.started_at);
@@ -286,7 +311,7 @@ export default function Dashboard() {
           {viewMonthly ? (
             <Calendar
               mode="single"
-              className="mx-auto w-full [--cell-size:2.25rem] text-white overflow-y-scroll max-h-60.25 scrollbar-orange"
+              className="mx-auto w-full [--cell-size:2.25rem] text-white overflow-y-scroll max-h-60.25 scrollbar-red"
               classNames={{
                 weekday: 'text-zinc-400 flex-1 select-none rounded-md text-[0.8rem] font-normal',
                 outside: 'text-zinc-600 aria-selected:text-zinc-600',
@@ -340,10 +365,31 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Muscle heatmap */}
+      {/* Muscle activity radar */}
       <div className="mt-4 bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-        <h2 className="text-sm font-semibold text-white mb-4">Muscle activity</h2>
-        <MuscleHeatmap muscles={muscleActivity} />
+        <h2 className="text-sm font-semibold text-white mb-0.5">Muscle activity</h2>
+        <p className="text-xs text-zinc-500 mb-2">Freshness by muscle group — outer edge = trained today</p>
+        <ResponsiveContainer width="100%" height={260}>
+          <RadarChart data={radarData} margin={{ top: 10, right: 24, bottom: 10, left: 24 }}>
+            <PolarGrid stroke="#3f3f46" />
+            <PolarAngleAxis dataKey="muscle" tick={{ fill: '#a1a1aa', fontSize: 11 }} />
+            <Radar dataKey="value" stroke="#ef4444" fill="#ef4444" fillOpacity={0.15} strokeWidth={1.5} />
+            <Tooltip content={<MuscleTooltip />} />
+          </RadarChart>
+        </ResponsiveContainer>
+        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-1">
+          {([
+            { color: '#ef4444', label: 'Recovering', sub: '0–1d' },
+            { color: '#b45309', label: 'Healing',    sub: '2–3d' },
+            { color: '#52525b', label: 'Rested',     sub: '4–6d' },
+            { color: '#3f3f46', label: 'Untrained',  sub: '7d+'  },
+          ] as const).map(({ color, label, sub }) => (
+            <div key={label} className="flex items-center gap-1.5">
+              <div className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} />
+              <span className="text-xs text-zinc-400">{label} <span className="text-zinc-600">{sub}</span></span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
