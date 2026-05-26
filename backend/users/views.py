@@ -4,9 +4,9 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import authenticate
-from .models import User, Profile, EmailVerificationToken
+from .models import User, Profile, EmailVerificationToken, PasswordResetToken
 from .serializers import RegisterSerializer, UserSerializer, ProfileSerializer
-from .utils import send_verification_email
+from .utils import send_verification_email, send_password_reset_email
 
 
 class LoginView(APIView):
@@ -115,3 +115,42 @@ class MeView(APIView):
                 'profile': serializer.data,
             })
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class RequestPasswordResetView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = request.data.get('email', '').strip()
+        if not email:
+            return Response({'detail': 'Email is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            user = User.objects.get(email=email)
+            send_password_reset_email(user)
+        except User.DoesNotExist:
+            pass
+        return Response({'detail': 'If that email is registered, a reset link has been sent.'})
+
+
+class ConfirmPasswordResetView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        token = request.data.get('token', '').strip()
+        new_password = request.data.get('new_password', '')
+        if not token or not new_password:
+            return Response({'detail': 'Token and new password are required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if len(new_password) < 8:
+            return Response({'detail': 'Password must be at least 8 characters.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            token_obj = PasswordResetToken.objects.select_related('user').get(token=token)
+        except PasswordResetToken.DoesNotExist:
+            return Response({'detail': 'Invalid or expired reset link.'}, status=status.HTTP_400_BAD_REQUEST)
+        if token_obj.is_expired():
+            token_obj.delete()
+            return Response({'detail': 'Reset link has expired. Please request a new one.'}, status=status.HTTP_400_BAD_REQUEST)
+        user = token_obj.user
+        user.set_password(new_password)
+        user.save()
+        token_obj.delete()
+        return Response({'detail': 'Password updated successfully.'})
