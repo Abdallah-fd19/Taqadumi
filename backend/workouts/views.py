@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.db import IntegrityError
 from .models import Exercise, WorkoutSession, WorkoutSessionExercise, Set, WorkoutTemplate, WorkoutTemplateExercise
 from .serializers import ExerciseSerializer, WorkoutSessionSerializer, WorkoutSessionListSerializer, WorkoutSessionDetailSerializer, WorkoutSessionExerciseSerializer, SetSerializer, WorkoutTemplateSerializer, WorkoutTemplateExerciseSerializer
 from rest_framework.permissions import IsAuthenticated
@@ -156,7 +157,11 @@ class WorkoutSessionExerciseListCreateView(APIView):
             return Response({"detail": "session does not exist"}, status=status.HTTP_404_NOT_FOUND)
         serializer = WorkoutSessionExerciseSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save(session=session)
+            order = session.session_exercises.count()
+            try:
+                serializer.save(session=session, order=order)
+            except IntegrityError:
+                return Response({"detail": "exercise already in session"}, status=status.HTTP_400_BAD_REQUEST)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -328,7 +333,11 @@ class WorkoutTemplateExerciseListCreateView(APIView):
 
         serializer = WorkoutTemplateExerciseSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save(template=template)
+            order = template.template_exercises.count()
+            try:
+                serializer.save(template=template, order=order)
+            except IntegrityError:
+                return Response({"detail": "exercise already in template"}, status=status.HTTP_400_BAD_REQUEST)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
