@@ -3,9 +3,6 @@ import {
   LayoutDashboard,
   Dumbbell,
   ListChecks,
-  Apple,
-  Users,
-  Bell,
   Settings,
   LogOut,
 } from 'lucide-react';
@@ -15,9 +12,7 @@ const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/workouts', icon: Dumbbell, label: 'Workouts' },
   { to: '/exercises', icon: ListChecks, label: 'Exercises' },
-  { to: '/nutrition', icon: Apple, label: 'Nutrition', soon: true },
-  { to: '/feed', icon: Users, label: 'Feed', soon: true },
-  { to: '/notifications', icon: Bell, label: 'Notifications', soon: true },
+
 ];
 
 export default function Sidebar() {
@@ -42,35 +37,22 @@ export default function Sidebar() {
 
       {/* Nav items */}
       <nav className="flex-1 px-3 py-4 space-y-0.5">
-        {navItems.map(({ to, icon: Icon, label, soon }) =>
-          soon ? (
-            <div
-              key={to}
-              className="flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium text-zinc-700 cursor-not-allowed select-none"
-            >
-              <Icon size={20} />
-              <span>{label}</span>
-              <span className="ml-auto text-[10px] bg-zinc-800 text-zinc-600 px-1.5 py-0.5 rounded font-medium">
-                Soon
-              </span>
-            </div>
-          ) : (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium transition-colors cursor-pointer ${
-                  isActive
-                    ? 'bg-red-500/10 text-red-500'
-                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
-                }`
-              }
-            >
-              <Icon size={20} />
-              {label}
-            </NavLink>
-          )
-        )}
+        {navItems.map(({ to, icon: Icon, label }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium transition-colors cursor-pointer ${
+                isActive
+                  ? 'bg-red-500/10 text-red-500'
+                  : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+              }`
+            }
+          >
+            <Icon size={20} />
+            {label}
+          </NavLink>
+        ))}
       </nav>
 
       {/* Settings + logout */}
