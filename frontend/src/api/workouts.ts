@@ -339,3 +339,27 @@ export async function removeTemplateExercise(
     method: 'DELETE',
   });
 }
+
+// ── Progress ───────────────────────────────────────────────────────────────
+
+export interface ProgressEntry {
+  date: string;
+  session_name: string;
+  max_weight_kg: number;
+  total_volume_kg: number;
+  total_sets: number;
+  best_set_weight: number;
+  best_set_reps: number;
+}
+
+export interface ExerciseProgress {
+  exercise: { id: string; name: string; muscle_group: string };
+  history: ProgressEntry[];
+  pr_weight_kg: number | null;
+  total_sessions: number;
+  total_sets: number;
+}
+
+export async function fetchProgress(token: string, exerciseId: string): Promise<ExerciseProgress> {
+  return request(token, `/workouts/progress/${exerciseId}/`);
+}

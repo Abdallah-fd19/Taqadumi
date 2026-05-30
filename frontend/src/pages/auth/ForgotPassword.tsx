@@ -34,10 +34,8 @@ export default function ForgotPassword() {
     <div className="min-h-dvh bg-zinc-950 flex items-center justify-center p-6">
       <div className="w-full max-w-md">
         <div className="flex items-center gap-2.5 mb-10">
-          <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
-            <span className="text-white font-black text-sm">G</span>
-          </div>
-          <span className="text-white font-bold text-xl tracking-tight">GainTrack</span>
+          <img src="/Taqadumi.png" alt="Taqadumi" className="w-8 h-8 rounded-lg object-contain" />
+          <span className="text-white font-bold text-xl tracking-tight">Taqadumi</span>
         </div>
 
         <h2 className="text-2xl font-bold text-white mb-1">Forgot your password?</h2>

@@ -3,16 +3,17 @@ import {
   LayoutDashboard,
   Dumbbell,
   ListChecks,
+  TrendingUp,
   Settings,
   LogOut,
 } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 
 const navItems = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/workouts', icon: Dumbbell, label: 'Workouts' },
-  { to: '/exercises', icon: ListChecks, label: 'Exercises' },
-
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', end: true },
+  { to: '/workouts', icon: Dumbbell, label: 'Workouts', end: true },
+  { to: '/exercises', icon: ListChecks, label: 'Exercises', end: true },
+  { to: '/workouts/progress', icon: TrendingUp, label: 'Progress', end: true },
 ];
 
 export default function Sidebar() {
@@ -29,18 +30,17 @@ export default function Sidebar() {
     <aside className="hidden lg:flex flex-col w-70 shrink-0 bg-zinc-900 border-r border-zinc-800 h-dvh sticky top-0">
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-5 h-16 border-b border-zinc-800">
-        <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center shrink-0">
-          <span className="text-white font-black text-sm">G</span>
-        </div>
-        <span className="text-white font-bold text-lg tracking-tight">GainTrack</span>
+        <img src="/Taqadumi.png" alt="Taqadumi" className="w-8 h-8 rounded-lg object-contain shrink-0" />
+        <span className="text-white font-bold text-lg tracking-tight">Taqadumi</span>
       </div>
 
       {/* Nav items */}
       <nav className="flex-1 px-3 py-4 space-y-0.5">
-        {navItems.map(({ to, icon: Icon, label }) => (
+        {navItems.map(({ to, icon: Icon, label, end }) => (
           <NavLink
             key={to}
             to={to}
+            end={end}
             className={({ isActive }) =>
               `flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium transition-colors cursor-pointer ${
                 isActive

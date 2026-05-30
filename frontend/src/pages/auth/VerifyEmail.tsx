@@ -42,10 +42,8 @@ export default function VerifyEmail() {
     <div className="min-h-dvh bg-zinc-950 flex items-center justify-center p-6">
       <div className="w-full max-w-md text-center">
         <div className="flex items-center gap-2.5 justify-center mb-12">
-          <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
-            <span className="text-white font-black text-sm">G</span>
-          </div>
-          <span className="text-white font-bold text-xl tracking-tight">GainTrack</span>
+          <img src="/Taqadumi.png" alt="Taqadumi" className="w-8 h-8 rounded-lg object-contain" />
+          <span className="text-white font-bold text-xl tracking-tight">Taqadumi</span>
         </div>
 
         {status === 'loading' && (

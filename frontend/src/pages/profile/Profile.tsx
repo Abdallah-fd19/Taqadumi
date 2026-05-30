@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Camera, Globe, Lock } from 'lucide-react';
+import { Camera, Globe, Lock, LogOut } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { fetchMe, updateProfile } from '../../api/auth';
 
 export default function Profile() {
   const user = useAuthStore((s) => s.user);
   const token = useAuthStore((s) => s.accessToken);
+  const logout = useAuthStore((s) => s.logout);
+  const navigate = useNavigate();
+
+  function handleLogout() {
+    logout();
+    navigate('/login');
+  }
 
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
@@ -198,7 +206,7 @@ export default function Profile() {
       </div>
 
       {/* Save */}
-      <div className="flex items-center justify-end gap-4 pb-8">
+      <div className="flex items-center justify-end gap-4">
         {error && <p className="text-red-400 text-sm">{error}</p>}
         {success && <p className="text-emerald-400 text-sm">Saved!</p>}
         <button
@@ -207,6 +215,17 @@ export default function Profile() {
           className="bg-red-500 hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-lg px-6 py-2.5 text-sm transition-colors"
         >
           {saving ? 'Saving…' : 'Save changes'}
+        </button>
+      </div>
+
+      {/* Sign out — visible on mobile where sidebar is hidden */}
+      <div className="lg:hidden bg-zinc-900 border border-zinc-800 rounded-xl">
+        <button
+          onClick={handleLogout}
+          className="w-full flex items-center gap-3 px-6 py-4 text-sm font-medium text-red-400 hover:bg-zinc-800 rounded-xl transition-colors"
+        >
+          <LogOut size={16} />
+          Sign out
         </button>
       </div>
     </div>

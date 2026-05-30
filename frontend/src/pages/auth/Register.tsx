@@ -66,20 +66,18 @@ export default function Register() {
   const brandPanel = (
     <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 bg-gradient-to-br from-zinc-900 to-zinc-950 border-r border-red-600">
       <div className="flex items-center gap-2.5">
-        <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
-          <span className="text-white font-black text-sm">G</span>
-        </div>
-        <span className="text-white font-bold text-xl tracking-tight">GainTrack</span>
+        <img src="/Taqadumi.png" alt="Taqadumi" className="w-8 h-8 rounded-lg object-contain" />
+        <span className="text-white font-bold text-xl tracking-tight">Taqadumi</span>
       </div>
       <div>
         <h1 className="text-5xl font-bold text-white leading-tight mb-5">
           Your gains start<br />here.
         </h1>
         <p className="text-zinc-400 text-lg leading-relaxed max-w-sm">
-          Join thousands of athletes tracking workouts, nutrition, and personal records — all in one place.
+          Log workouts, hit personal records, and watch your strength grow — one session at a time.
         </p>
       </div>
-      <p className="text-zinc-700 text-sm">© 2026 GainTrack</p>
+      <p className="text-zinc-700 text-sm">© 2026 Taqadumi</p>
     </div>
   );
 
@@ -119,10 +117,8 @@ export default function Register() {
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-md">
           <div className="flex items-center gap-2.5 mb-10 lg:hidden">
-            <div className="w-8 h-8 bg-red-500 rounded-lg flex items-center justify-center">
-              <span className="text-white font-black text-sm">G</span>
-            </div>
-            <span className="text-white font-bold text-xl tracking-tight">GainTrack</span>
+            <img src="/Taqadumi.png" alt="Taqadumi" className="w-8 h-8 rounded-lg object-contain" />
+            <span className="text-white font-bold text-xl tracking-tight">Taqadumi</span>
           </div>
 
           <h2 className="text-2xl font-bold text-white mb-1">Create your account</h2>
