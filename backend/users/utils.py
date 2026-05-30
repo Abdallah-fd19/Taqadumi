@@ -9,13 +9,13 @@ def send_verification_email(user):
     verify_url = f"{settings.FRONTEND_URL}/verify-email?token={token_obj.token}"
 
     send_mail(
-        subject="Verify your GainTrack account",
+        subject="Verify your Taqadumi account",
         message=(
             f"Hi {user.username},\n\n"
             f"Click the link below to verify your email address:\n\n"
             f"{verify_url}\n\n"
             f"This link expires in 24 hours.\n\n"
-            f"If you didn't create a GainTrack account, you can safely ignore this email."
+            f"If you didn't create a Taqadumi account, you can safely ignore this email."
         ),
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[user.email],
@@ -29,7 +29,7 @@ def send_password_reset_email(user):
     reset_url = f"{settings.FRONTEND_URL}/reset-password?token={token_obj.token}"
 
     send_mail(
-        subject="Reset your GainTrack password",
+        subject="Reset your Taqadumi password",
         message=(
             f"Hi {user.username},\n\n"
             f"Click the link below to reset your password:\n\n"

@@ -1,5 +1,5 @@
-from django.shortcuts import render
 from django.db import IntegrityError
+from decimal import Decimal
 from .models import Exercise, WorkoutSession, WorkoutSessionExercise, Set, WorkoutTemplate, WorkoutTemplateExercise
 from .serializers import ExerciseSerializer, WorkoutSessionSerializer, WorkoutSessionListSerializer, WorkoutSessionDetailSerializer, WorkoutSessionExerciseSerializer, SetSerializer, WorkoutTemplateSerializer, WorkoutTemplateExerciseSerializer
 from rest_framework.permissions import IsAuthenticated
@@ -375,4 +375,73 @@ class WorkoutTemplateExerciseDetailView(APIView):
 
         template_exercise.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ExerciseProgressView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, exercise_id):
+        try:
+            exercise = Exercise.objects.get(id=exercise_id)
+        except Exercise.DoesNotExist:
+            return Response({"detail": "exercise not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        sets = (
+            Set.objects
+            .filter(
+                session_exercise__exercise_id=exercise_id,
+                session_exercise__session__user=request.user,
+                set_type__in=['normal', 'failure'],
+                is_completed=True,
+                weight_kg__isnull=False,
+                reps__isnull=False,
+            )
+            .select_related('session_exercise__session')
+            .order_by('session_exercise__session__started_at')
+        )
+
+        session_map = {}
+        for s in sets:
+            session = s.session_exercise.session
+            sid = str(session.id)
+            if sid not in session_map:
+                session_map[sid] = {
+                    'date': session.started_at.date().isoformat(),
+                    'session_name': session.name or session.started_at.strftime('%b %d'),
+                    'sets': [],
+                }
+            session_map[sid]['sets'].append(s)
+
+        history = []
+        pr_weight = Decimal('0')
+        total_sets_all = 0
+
+        for data in session_map.values():
+            s_sets = data['sets']
+            max_weight = max(s.weight_kg for s in s_sets)
+            volume = sum(s.weight_kg * s.reps for s in s_sets)
+            best = max(s_sets, key=lambda s: (s.weight_kg, s.reps))
+            pr_weight = max(pr_weight, max_weight)
+            total_sets_all += len(s_sets)
+            history.append({
+                'date': data['date'],
+                'session_name': data['session_name'],
+                'max_weight_kg': float(max_weight),
+                'total_volume_kg': float(volume),
+                'total_sets': len(s_sets),
+                'best_set_weight': float(best.weight_kg),
+                'best_set_reps': best.reps,
+            })
+
+        return Response({
+            'exercise': {
+                'id': str(exercise.id),
+                'name': exercise.name,
+                'muscle_group': exercise.muscle_group,
+            },
+            'history': history,
+            'pr_weight_kg': float(pr_weight) if pr_weight else None,
+            'total_sessions': len(session_map),
+            'total_sets': total_sets_all,
+        })
 

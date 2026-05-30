@@ -6,6 +6,7 @@ from .views import (
     SetListCreateView, SetDetailView,
     WorkoutTemplateListCreateView, WorkoutTemplateDetailView,
     WorkoutTemplateExerciseListCreateView, WorkoutTemplateExerciseDetailView,
+    ExerciseProgressView,
 )
 
 urlpatterns = [
@@ -20,6 +21,9 @@ urlpatterns = [
     path('sessions/<uuid:session_id>/exercises/<uuid:exercise_id>/', WorkoutSessionExerciseDetailView.as_view()),
     path('sessions/<uuid:session_id>/exercises/<uuid:exercise_id>/sets/', SetListCreateView.as_view()),
     path('sessions/<uuid:session_id>/exercises/<uuid:exercise_id>/sets/<uuid:set_id>/', SetDetailView.as_view()),
+
+    # Progress
+    path('progress/<uuid:exercise_id>/', ExerciseProgressView.as_view()),
 
     # Templates
     path('templates/', WorkoutTemplateListCreateView.as_view()),
