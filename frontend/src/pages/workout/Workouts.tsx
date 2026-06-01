@@ -166,9 +166,9 @@ export default function Workout() {
         </div>
         <Link
           to="/workouts/new"
-          className="flex items-center gap-1.5 bg-red-500 hover:bg-red-600 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+          className="flex items-center gap-2 bg-red-500 hover:bg-red-600 active:scale-95 text-white font-semibold px-5 py-3 rounded-xl transition-all shadow-lg shadow-red-500/20"
         >
-          <Play size={16} className="animate-play-pulse" />
+          <Play size={16} className="fill-current animate-play-pulse" />
           Start Workout
         </Link>
       </div>

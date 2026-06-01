@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, TrendingUp, Trophy, Layers, Dumbbell } from 'lucide-react';
+import { Search, TrendingUp, Trophy, Layers, Dumbbell, ChevronDown } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
@@ -24,15 +24,6 @@ function StatCard({ icon: Icon, label, value }: { icon: React.ElementType; label
   );
 }
 
-function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number }>; label?: string }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-xs shadow-xl">
-      <p className="text-zinc-400 mb-1">{label}</p>
-      <p className="text-white font-semibold">{payload[0].value} kg</p>
-    </div>
-  );
-}
 
 function MiniTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number }>; label?: string }) {
   if (!active || !payload?.length) return null;
@@ -112,6 +103,8 @@ export default function Progress() {
   const [progress, setProgress] = useState<ExerciseProgress | null>(null);
   const [loadingSearch, setLoadingSearch] = useState(false);
   const [loadingProgress, setLoadingProgress] = useState(false);
+  const [chartMetric, setChartMetric] = useState<'weight' | 'volume'>('weight');
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Template mode
@@ -120,6 +113,8 @@ export default function Progress() {
   const [templateProgress, setTemplateProgress] = useState<Record<string, ExerciseProgress>>({});
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   const [loadingTemplateProgress, setLoadingTemplateProgress] = useState(false);
+  const [showTemplateDropdown, setShowTemplateDropdown] = useState(false);
+  const templateDropdownRef = useRef<HTMLDivElement>(null);
 
   // Search exercises
   useEffect(() => {
@@ -158,11 +153,14 @@ export default function Progress() {
     })();
   }, [selected, accessToken]);
 
-  // Close dropdown on outside click
+  // Close dropdowns on outside click
   useEffect(() => {
     function handle(e: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setShowDropdown(false);
+      }
+      if (templateDropdownRef.current && !templateDropdownRef.current.contains(e.target as Node)) {
+        setShowTemplateDropdown(false);
       }
     }
     document.addEventListener('mousedown', handle);
@@ -212,6 +210,7 @@ export default function Progress() {
     setSearch(ex.name);
     setShowDropdown(false);
     setProgress(null);
+    setShowAllHistory(false);
   }
 
   const chartData = progress?.history.map((h) => ({
@@ -323,17 +322,46 @@ export default function Progress() {
 
                 {chartData.length > 0 && (
                   <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-                    <h2 className="text-sm font-semibold text-white mb-1">Max weight per session</h2>
+                    <div className="flex items-start justify-between mb-1">
+                      <h2 className="text-sm font-semibold text-white">
+                        {chartMetric === 'weight' ? 'Max weight per session' : 'Total volume per session'}
+                      </h2>
+                      <div className="flex gap-1 p-0.5 bg-zinc-800 rounded-lg">
+                        <button
+                          onClick={() => setChartMetric('weight')}
+                          className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${chartMetric === 'weight' ? 'bg-red-500 text-white' : 'text-zinc-400 hover:text-white'}`}
+                        >
+                          Weight
+                        </button>
+                        <button
+                          onClick={() => setChartMetric('volume')}
+                          className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${chartMetric === 'volume' ? 'bg-red-500 text-white' : 'text-zinc-400 hover:text-white'}`}
+                        >
+                          Volume
+                        </button>
+                      </div>
+                    </div>
                     <p className="text-xs text-zinc-500 mb-4">Normal & failure sets only</p>
                     <ResponsiveContainer width="100%" height={260}>
                       <LineChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
                         <CartesianGrid stroke="#27272a" vertical={false} />
                         <XAxis dataKey="date" tick={{ fill: '#71717a', fontSize: 11 }} axisLine={false} tickLine={false} />
                         <YAxis tick={{ fill: '#71717a', fontSize: 11 }} axisLine={false} tickLine={false} unit=" kg" />
-                        <Tooltip content={<CustomTooltip />} />
+                        <Tooltip content={({ active, payload, label }) => {
+                          if (!active || !payload?.length) return null;
+                          const val = Number(payload[0].value);
+                          return (
+                            <div className="bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-xs shadow-xl">
+                              <p className="text-zinc-400 mb-1">{label as string}</p>
+                              <p className="text-white font-semibold">
+                                {chartMetric === 'volume' ? `${val} kg vol` : `${val} kg`}
+                              </p>
+                            </div>
+                          );
+                        }} />
                         <Line
                           type="monotone"
-                          dataKey="weight"
+                          dataKey={chartMetric}
                           stroke="#ef4444"
                           strokeWidth={2}
                           dot={{ fill: '#ef4444', r: 3, strokeWidth: 0 }}
@@ -343,7 +371,7 @@ export default function Progress() {
                     </ResponsiveContainer>
 
                     <div className="mt-4 border-t border-zinc-800 pt-4 divide-y divide-zinc-800">
-                      {[...progress.history].reverse().map((h, i) => (
+                      {([...progress.history].reverse().slice(0, showAllHistory ? undefined : 5)).map((h, i) => (
                         <div key={i} className="flex items-center justify-between py-2.5 text-sm">
                           <div>
                             <p className="text-white font-medium">{h.session_name}</p>
@@ -355,6 +383,14 @@ export default function Progress() {
                           </div>
                         </div>
                       ))}
+                      {progress.history.length > 5 && (
+                        <button
+                          onClick={() => setShowAllHistory((v) => !v)}
+                          className="w-full pt-3 text-xs text-zinc-500 hover:text-white transition text-center"
+                        >
+                          {showAllHistory ? 'Show less' : `Show ${progress.history.length - 5} more`}
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -378,26 +414,35 @@ export default function Progress() {
               </div>
             ) : (
               <>
-                <div className="relative mb-6">
-                  <select
-                    value={selectedTemplate?.id ?? ''}
-                    onChange={(e) => {
-                      const t = templates.find((t) => t.id === e.target.value) ?? null;
-                      setSelectedTemplate(t);
-                      setTemplateProgress({});
-                    }}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-red-500 transition appearance-none cursor-pointer"
+                <div className="relative mb-6" ref={templateDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setShowTemplateDropdown((v) => !v)}
+                    className="w-full flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-red-500 transition cursor-pointer"
                   >
-                    <option value="">Select a template…</option>
-                    {templates.map((t) => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M6 9l6 6 6-6" />
-                    </svg>
-                  </div>
+                    <span className={selectedTemplate ? 'text-white' : 'text-zinc-500'}>
+                      {selectedTemplate ? selectedTemplate.name : 'Select a template…'}
+                    </span>
+                    <ChevronDown size={16} className="text-zinc-500 shrink-0" />
+                  </button>
+                  {showTemplateDropdown && (
+                    <div className="absolute z-20 top-full mt-1 w-full bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden shadow-xl">
+                      {templates.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onMouseDown={() => {
+                            setSelectedTemplate(t);
+                            setTemplateProgress({});
+                            setShowTemplateDropdown(false);
+                          }}
+                          className="w-full px-4 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 transition text-left"
+                        >
+                          {t.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {!selectedTemplate && (

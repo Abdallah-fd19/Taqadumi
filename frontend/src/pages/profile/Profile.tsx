@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Camera, Globe, Lock, LogOut } from 'lucide-react';
+import { Globe, Lock, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { fetchMe, updateProfile } from '../../api/auth';
@@ -68,21 +68,20 @@ export default function Profile() {
     }
   }
 
+  const getAvatar = (seed:string|undefined): string =>{
+    return `https://api.dicebear.com/10.x/avataaars/svg?accessoriesVariant=eyepatch,prescription01&clothesGraphicVariant=&eyebrowsVariant=angryNatural,default,defaultNatural,flatNatural&eyesVariant=squint,surprised,winkWacky&mouthVariant=default,grimace,serious,smile,twinkle&noseProbability=100&topVariant=dreads01,dreads02,shortCurly,shortFlat,shortRound,shortWaved,theCaesar,theCaesarAndSidePart&accessoriesColor=262e33,65c9ff,5199e4,25557c,929598,3c4f5c,b1e2ff,a7ffc4,ffdeb5,ffafb9,ffffb1,ff488e,ff5c5c,ffffff&skinColor=d08b5b,edb98a,ffdbb4,fd9841,f8d25c&seed=${seed}`
+  }
+
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
       <h1 className="text-white font-bold text-2xl">Profile</h1>
 
       {/* Avatar + identity */}
       <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 flex items-center gap-5">
-        <div className="relative shrink-0">
-          <div className="w-16 h-16 rounded-full bg-red-500 flex items-center justify-center">
-            <span className="text-white font-bold text-xl uppercase">
-              {user?.username?.[0] ?? '?'}
-            </span>
+        <div className="shrink-0">
+          <div className="w-16 h-16 rounded-full overflow-hidden bg-zinc-800">
+            <img src={getAvatar(user?.username)} alt="avatar" className="w-full h-full object-cover" />
           </div>
-          <button className="absolute -bottom-1 -right-1 w-6 h-6 bg-zinc-700 hover:bg-zinc-600 rounded-full flex items-center justify-center border border-zinc-900 transition-colors">
-            <Camera size={12} className="text-zinc-300" />
-          </button>
         </div>
         <div className="min-w-0">
           <p className="text-white font-semibold text-lg truncate">{user?.username}</p>

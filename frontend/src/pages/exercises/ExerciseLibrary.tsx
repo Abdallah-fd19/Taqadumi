@@ -187,6 +187,103 @@ export default function ExerciseLibrary() {
   }
 
 
+  const formInner = (
+    <>
+      <div className="flex items-center justify-between mb-5">
+        <h2 className="text-sm font-semibold text-white">
+          {editingId ? 'Edit Exercise' : 'New Exercise'}
+        </h2>
+        <button
+          onClick={closeForm}
+          aria-label="Close form"
+          className="p-1.5 rounded-md text-zinc-500 hover:text-white transition-colors"
+        >
+          <X size={15} />
+        </button>
+      </div>
+
+      {!!formError && (
+        <div className="mb-4 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20">
+          <p className="text-red-400 text-sm">{formatApiError(formError)}</p>
+        </div>
+      )}
+
+      <div className="space-y-4">
+        <div>
+          <label className="block text-xs font-medium text-zinc-400 mb-1.5">Name</label>
+          <input
+            type="text"
+            placeholder="e.g. Bench Press"
+            value={form.name}
+            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
+            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-zinc-400 mb-1.5">Muscle group</label>
+          <div className="flex flex-wrap gap-1.5">
+            {MUSCLE_GROUPS.map((g) => (
+              <button
+                key={g}
+                onClick={() => setForm((f) => ({ ...f, muscle_group: g }))}
+                className={`px-2.5 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
+                  form.muscle_group === g
+                    ? 'bg-red-500 text-white'
+                    : 'bg-zinc-800 text-zinc-400 hover:text-white'
+                }`}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-zinc-400 mb-1.5">Equipment</label>
+          <div className="flex flex-wrap gap-1.5">
+            {EQUIPMENT_OPTIONS.map((eq) => (
+              <button
+                key={eq}
+                onClick={() => setForm((f) => ({ ...f, equipment: eq }))}
+                className={`px-2.5 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
+                  form.equipment === eq
+                    ? 'bg-red-500 text-white'
+                    : 'bg-zinc-800 text-zinc-400 hover:text-white'
+                }`}
+              >
+                {eq}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+            Description <span className="text-zinc-600">(optional)</span>
+          </label>
+          <textarea
+            placeholder="Notes about form, cues…"
+            value={form.description}
+            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+            rows={3}
+            className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600 resize-none"
+          />
+        </div>
+
+        <button
+          onClick={handleSubmit}
+          disabled={submitting || !form.name.trim()}
+          className="w-full flex items-center justify-center gap-2 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
+        >
+          <Check size={15} />
+          {submitting ? 'Saving…' : editingId ? 'Save Changes' : 'Create Exercise'}
+        </button>
+      </div>
+    </>
+  );
+
   return (
     <div className="px-4 py-6 max-w-7xl">
       {/* Header */}
@@ -391,104 +488,26 @@ export default function ExerciseLibrary() {
           })()}
         </div>
 
-        {/* ── Right: form ── */}
+        {/* ── Right: form (desktop only) ── */}
         {formOpen && (
-          <div className="animate-slide-in-right bg-zinc-900 border border-zinc-800 rounded-xl p-5 sticky top-6">
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="text-sm font-semibold text-white">
-                {editingId ? 'Edit Exercise' : 'New Exercise'}
-              </h2>
-              <button
-                onClick={closeForm}
-                aria-label="Close form"
-                className="p-1.5 rounded-md text-zinc-500 hover:text-white transition-colors"
-              >
-                <X size={15} />
-              </button>
-            </div>
-
-            {!!formError && (
-              <div className="mb-4 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20">
-                <p className="text-red-400 text-sm">{formatApiError(formError)}</p>
-              </div>
-            )}
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">Name</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Bench Press"
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">Muscle group</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {MUSCLE_GROUPS.map((g) => (
-                    <button
-                      key={g}
-                      onClick={() => setForm((f) => ({ ...f, muscle_group: g }))}
-                      className={`px-2.5 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
-                        form.muscle_group === g
-                          ? 'bg-red-500 text-white'
-                          : 'bg-zinc-800 text-zinc-400 hover:text-white'
-                      }`}
-                    >
-                      {g}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">Equipment</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {EQUIPMENT_OPTIONS.map((eq) => (
-                    <button
-                      key={eq}
-                      onClick={() => setForm((f) => ({ ...f, equipment: eq }))}
-                      className={`px-2.5 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
-                        form.equipment === eq
-                          ? 'bg-red-500 text-white'
-                          : 'bg-zinc-800 text-zinc-400 hover:text-white'
-                      }`}
-                    >
-                      {eq}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Description <span className="text-zinc-600">(optional)</span>
-                </label>
-                <textarea
-                  placeholder="Notes about form, cues…"
-                  value={form.description}
-                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                  rows={3}
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600 resize-none"
-                />
-              </div>
-
-              <button
-                onClick={handleSubmit}
-                disabled={submitting || !form.name.trim()}
-                className="w-full flex items-center justify-center gap-2 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
-              >
-                <Check size={15} />
-                {submitting ? 'Saving…' : editingId ? 'Save Changes' : 'Create Exercise'}
-              </button>
-            </div>
+          <div className="hidden lg:block animate-slide-in-right bg-zinc-900 border border-zinc-800 rounded-xl p-5 sticky top-6">
+            {formInner}
           </div>
         )}
       </div>
+
+      {/* ── Mobile bottom sheet ── */}
+      {formOpen && (
+        <div className="fixed inset-0 z-60 lg:hidden">
+          <div className="absolute inset-0 bg-black/60" onClick={closeForm} />
+          <div className="absolute bottom-0 left-0 right-0 bg-zinc-950 border-t border-zinc-800 rounded-t-2xl flex flex-col max-h-[90dvh]">
+            <div className="w-10 h-1 bg-zinc-700 rounded-full mx-auto mt-3 mb-1 shrink-0" />
+            <div className="overflow-y-auto px-5 pb-8 pt-2">
+              {formInner}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

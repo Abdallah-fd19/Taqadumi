@@ -4,10 +4,13 @@ import {
   Dumbbell,
   ListChecks,
   TrendingUp,
-  Settings,
   LogOut,
 } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
+
+function getAvatar(seed: string | undefined) {
+  return `https://api.dicebear.com/10.x/avataaars/svg?accessoriesVariant=eyepatch,prescription01&clothesGraphicVariant=&eyebrowsVariant=angryNatural,default,defaultNatural,flatNatural&eyesVariant=squint,surprised,winkWacky&mouthVariant=default,grimace,serious,smile,twinkle&noseProbability=100&topVariant=dreads01,dreads02,shortCurly,shortFlat,shortRound,shortWaved,theCaesar,theCaesarAndSidePart&accessoriesColor=262e33,65c9ff,5199e4,25557c,929598,3c4f5c,b1e2ff,a7ffc4,ffdeb5,ffafb9,ffffb1,ff488e,ff5c5c,ffffff&skinColor=d08b5b,edb98a,ffdbb4,fd9841,f8d25c&seed=${seed}`;
+}
 
 const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', end: true },
@@ -55,15 +58,8 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* Settings + logout */}
+      {/* Logout */}
       <div className="px-3 pb-4 space-y-0.5 border-t border-zinc-800 pt-3">
-        <div className="flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium text-zinc-700 cursor-not-allowed select-none">
-          <Settings size={20} />
-          <span>Settings</span>
-          <span className="ml-auto text-[10px] bg-zinc-800 text-zinc-600 px-1.5 py-0.5 rounded font-medium">
-            Soon
-          </span>
-        </div>
         <button
           onClick={handleLogout}
           className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium text-zinc-400 hover:text-red-400 hover:bg-zinc-800 transition-colors cursor-pointer"
@@ -82,10 +78,8 @@ export default function Sidebar() {
           }`
         }
       >
-        <div className="w-8 h-8 rounded-full bg-red-500 flex items-center justify-center shrink-0">
-          <span className="text-white font-bold text-xs uppercase">
-            {user?.username?.[0] ?? '?'}
-          </span>
+        <div className="w-8 h-8 rounded-full overflow-hidden bg-zinc-800 shrink-0">
+          <img src={getAvatar(user?.username)} alt="avatar" className="w-full h-full object-cover" />
         </div>
         <div className="min-w-0">
           <p className="text-sm font-medium text-white truncate">{user?.username}</p>

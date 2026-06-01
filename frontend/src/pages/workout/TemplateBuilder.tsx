@@ -434,7 +434,7 @@ export default function TemplateBuilder() {
 
       {/* ── Mobile bottom sheet ───────────────────────────────────────────── */}
       {pickerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-60 lg:hidden">
           <div
             className="absolute inset-0 bg-black/60"
             onClick={() => { setPickerOpen(false); setExerciseSearch(''); }}
