@@ -2,7 +2,12 @@ from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
+
+
+class EmailThrottle(AnonRateThrottle):
+    scope = 'email'
 from django.contrib.auth import authenticate
 from .models import User, Profile, EmailVerificationToken, PasswordResetToken
 from .serializers import RegisterSerializer, UserSerializer, ProfileSerializer
@@ -30,6 +35,7 @@ class LoginView(APIView):
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [EmailThrottle]
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -77,6 +83,7 @@ class VerifyEmailView(APIView):
 
 class ResendVerificationView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [EmailThrottle]
 
     def post(self, request):
         email = request.data.get('email', '').strip()
@@ -119,6 +126,7 @@ class MeView(APIView):
 
 class RequestPasswordResetView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [EmailThrottle]
 
     def post(self, request):
         email = request.data.get('email', '').strip()

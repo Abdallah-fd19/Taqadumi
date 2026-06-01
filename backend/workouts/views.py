@@ -1,4 +1,5 @@
 from django.db import IntegrityError
+from django.db.models import Q
 from decimal import Decimal
 from .models import Exercise, WorkoutSession, WorkoutSessionExercise, Set, WorkoutTemplate, WorkoutTemplateExercise
 from .serializers import ExerciseSerializer, WorkoutSessionSerializer, WorkoutSessionListSerializer, WorkoutSessionDetailSerializer, WorkoutSessionExerciseSerializer, SetSerializer, WorkoutTemplateSerializer, WorkoutTemplateExerciseSerializer
@@ -13,7 +14,9 @@ class ExerciseListCreateView(APIView):
 
     # /exercises/
     def get(self, request):
-        exercises = Exercise.objects.order_by('name')
+        exercises = Exercise.objects.filter(
+            Q(is_custom=False) | Q(created_by=request.user)
+        ).order_by('name')
 
         search_name = request.query_params.get("search", "").strip()
         if search_name:
