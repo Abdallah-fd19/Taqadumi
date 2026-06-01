@@ -501,7 +501,6 @@ export default function ExerciseLibrary() {
         <div className="fixed inset-0 z-60 lg:hidden">
           <div className="absolute inset-0 bg-black/60" onClick={closeForm} />
           <div className="absolute bottom-0 left-0 right-0 bg-zinc-950 border-t border-zinc-800 rounded-t-2xl flex flex-col max-h-[90dvh]">
-            <div className="w-10 h-1 bg-zinc-700 rounded-full mx-auto mt-3 mb-1 shrink-0" />
             <div className="overflow-y-auto px-5 pb-8 pt-2">
               {formInner}
             </div>

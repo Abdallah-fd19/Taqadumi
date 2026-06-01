@@ -508,7 +508,7 @@ export default function WorkoutLogger() {
 
       {/* Rest timer */}
       {restSecondsLeft !== null && (
-        <div className="fixed bottom-0 left-0 right-0 lg:left-60 z-40 flex justify-center px-4 pb-6 pointer-events-none">
+        <div className="fixed bottom-16 lg:bottom-0 left-0 right-0 lg:left-60 z-40 flex justify-center px-4 pb-0 lg:pb-6 pointer-events-none">
           <div className="w-full max-w-lg bg-zinc-900 border border-zinc-700 rounded-2xl p-4 shadow-2xl pointer-events-auto animate-fade-slide-up">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">

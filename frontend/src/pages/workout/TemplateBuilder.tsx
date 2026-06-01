@@ -300,7 +300,7 @@ export default function TemplateBuilder() {
   }
 
   return (
-    <div className="h-dvh flex flex-col bg-zinc-950 overflow-hidden">
+    <div className="h-[calc(100dvh-4rem)] lg:h-dvh flex flex-col bg-zinc-950 overflow-hidden">
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <header className="shrink-0 border-b border-zinc-800 px-4 lg:px-6 py-4 flex items-center gap-3 lg:gap-4">
@@ -440,8 +440,6 @@ export default function TemplateBuilder() {
             onClick={() => { setPickerOpen(false); setExerciseSearch(''); }}
           />
           <div className="absolute bottom-0 left-0 right-0 bg-zinc-950 border-t border-zinc-800 rounded-t-2xl flex flex-col max-h-[85dvh]">
-            {/* Sheet drag handle */}
-            <div className="w-10 h-1 bg-zinc-700 rounded-full mx-auto mt-3 mb-1 shrink-0" />
             <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 shrink-0">
               <h2 className="text-sm font-semibold text-white">Add Exercise</h2>
               <button
