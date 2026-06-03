@@ -38,15 +38,7 @@ function formatTimestamp(isoString: string): string {
 }
 
 
-const MUSCLE_COLORS: Record<Exercise['muscle_group'], string> = {
-  chest:     'bg-red-500',
-  back:      'bg-emerald-500',
-  legs:      'bg-violet-500',
-  shoulders: 'bg-red-500',
-  arms:      'bg-yellow-500',
-  core:      'bg-red-500',
-  cardio:    'bg-cyan-500',
-};
+
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 

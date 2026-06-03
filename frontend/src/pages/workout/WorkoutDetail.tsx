@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Clock, Dumbbell, TrendingUp, Trash2, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Clock, Dumbbell, TrendingUp, Trash2 } from 'lucide-react';
 import { fetchSession, deleteSession } from '../../api/workouts';
 import type { WorkoutSessionDetail } from '../../api/workouts';
 import { useAuthStore } from '../../stores/authStore';
