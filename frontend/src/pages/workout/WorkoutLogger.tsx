@@ -489,7 +489,7 @@ export default function WorkoutLogger() {
                 onClick={() => handleLogSet(ex.seId, ex.exercise.id)}
                 disabled={loggingSetId === ex.seId}
                 aria-label="Log set"
-                className="w-7 h-7 flex items-center justify-center rounded-md bg-red-500/15 text-red-500 hover:bg-red-500/25 disabled:opacity-40 transition-colors"
+                className="w-12 h-7 flex items-center justify-center rounded-md bg-red-500/15 text-red-500 hover:bg-red-500/25 disabled:opacity-40 transition-colors"
               >
                 <Check size={13} />
               </button>

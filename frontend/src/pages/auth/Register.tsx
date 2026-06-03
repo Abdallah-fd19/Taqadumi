@@ -21,6 +21,16 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
+  const passwordCriteria = [
+    { label: '8+ Char', met: password.length >= 8 },
+    { label: 'Uppercase', met: /[A-Z]/.test(password) },
+    { label: 'Symbol', met: /[^a-zA-Z0-9]/.test(password) },
+    { label: 'Number', met: /[0-9]/.test(password) },
+  ];
+  const metCount = passwordCriteria.filter((c) => c.met).length;
+  const strengthBar = metCount <= 1 ? 'bg-red-500' : metCount <= 3 ? 'bg-yellow-400' : 'bg-green-500';
+  const strengthLabel = metCount <= 1 ? 'text-red-400' : metCount <= 3 ? 'text-yellow-400' : 'text-green-400';
+
   function validate() {
     const next: FieldErrors = {};
     if (!email) next.email = 'Email is required';
@@ -174,7 +184,17 @@ export default function Register() {
               </div>
               {errors.password && <p className="text-red-400 text-xs mt-1.5">{errors.password}</p>}
             </div>
-
+            {password.length > 0 &&
+            <div className='flex gap-x-4 pt-5'>
+              {passwordCriteria.map(({ label, met }) => (
+              <div key={label} className={`h-1.5 w-full relative rounded transition-colors ${met ? strengthBar : 'bg-gray-700/60'}`}>
+                <span className={`absolute -top-6 left-0 text-xs transition-colors ${met ? strengthLabel : 'text-gray-500'}`}>
+                  {label}
+                </span>
+              </div>
+              ))}
+            </div>
+            }
             <div>
               <label htmlFor="confirm-password" className="block text-sm font-medium text-zinc-300 mb-1.5">Confirm password</label>
               <div className="relative">
