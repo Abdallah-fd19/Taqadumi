@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Plus, Dumbbell, Clock, ChevronRight, TrendingUp, Trash2, LayoutTemplate, Play } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { fetchSessions, deleteSession, fetchTemplates, deleteTemplate } from '../../api/workouts';
-import type { WorkoutSession, WorkoutTemplate, Exercise } from '../../api/workouts';
+import type { WorkoutSession, WorkoutTemplate } from '../../api/workouts';
 import { useAuthStore } from '../../stores/authStore';
 import { useToast } from '../../components/ui/Toast';
 import { useConfirmDialog, ConfirmDialog } from '../../components/ui/ConfirmDialog';
