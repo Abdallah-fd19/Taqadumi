@@ -470,7 +470,7 @@ export default function WorkoutLogger() {
                     [ex.seId]: { weight: e.target.value, reps: prev[ex.seId]?.reps ?? '' },
                   }))
                 }
-                className="flex-1 bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600 tabular-nums"
+                className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600 tabular-nums"
               />
               <input
                 type="number"
@@ -483,13 +483,13 @@ export default function WorkoutLogger() {
                   }))
                 }
                 onKeyDown={(e) => e.key === 'Enter' && handleLogSet(ex.seId, ex.exercise.id)}
-                className="flex-1 bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600 tabular-nums"
+                className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-600 tabular-nums"
               />
               <button
                 onClick={() => handleLogSet(ex.seId, ex.exercise.id)}
                 disabled={loggingSetId === ex.seId}
                 aria-label="Log set"
-                className="w-12 h-7 flex items-center justify-center rounded-md bg-red-500/15 text-red-500 hover:bg-red-500/25 disabled:opacity-40 transition-colors"
+                className="w-9 h-7 shrink-0 flex items-center justify-center rounded-md bg-red-500/15 text-red-500 hover:bg-red-500/25 disabled:opacity-40 transition-colors"
               >
                 <Check size={13} />
               </button>
